@@ -922,6 +922,7 @@ pub(in crate::desktop) fn render_prose_canvas(
                             .items_center()
                             .child(
                                 Button::new(("task", my_task_id))
+                                    .cursor_pointer()
                                     .ghost()
                                     .w(px(24.))
                                     .h(px(24.))
@@ -1147,6 +1148,7 @@ pub(in crate::desktop) fn render_prose_canvas(
                         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                         .child(
                             Button::new(("heading-fold", child_index))
+                                .cursor_pointer()
                                 .ghost()
                                 .size(px(40.))
                                 .p(px(0.))

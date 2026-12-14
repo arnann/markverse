@@ -111,6 +111,7 @@ pub(in crate::desktop) fn render_prose_bubble_menu(
                 .gap(px(2.))
                 .child(
                     Button::new("bubble-ro-copy")
+                        .cursor_pointer()
                         .ghost()
                         .h(px(26.))
                         .px(px(8.))
@@ -134,6 +135,7 @@ pub(in crate::desktop) fn render_prose_bubble_menu(
                     d.child(div().w(px(1.)).h(px(16.)).mx(px(2.)).bg(rgb(bp.edge)))
                         .child(
                             Button::new("bubble-ro-ai")
+                                .cursor_pointer()
                                 .ghost()
                                 .h(px(26.))
                                 .px(px(8.))
@@ -157,6 +159,7 @@ pub(in crate::desktop) fn render_prose_bubble_menu(
                 .child(div().w(px(1.)).h(px(16.)).mx(px(2.)).bg(rgb(bp.edge)))
                 .child(
                     Button::new("bubble-ro-edit")
+                        .cursor_pointer()
                         .ghost()
                         .h(px(26.))
                         .px(px(8.))
@@ -225,6 +228,7 @@ pub(in crate::desktop) fn render_prose_bubble_menu(
             let mut row = div().flex().items_center().gap(px(5.));
             row = row.child(
                 Button::new((prefix, 0usize))
+                    .cursor_pointer()
                     .ghost()
                     .size(px(24.))
                     .p(px(0.))
@@ -263,6 +267,7 @@ pub(in crate::desktop) fn render_prose_bubble_menu(
                 };
                 row = row.child(
                     Button::new((prefix, i + 1))
+                        .cursor_pointer()
                         .ghost()
                         .size(px(24.))
                         .p(px(0.))
@@ -377,6 +382,7 @@ pub(in crate::desktop) fn render_prose_bubble_menu(
             )
             .child(
                 Button::new("bubble-color-reset")
+                    .cursor_pointer()
                     .outline()
                     .w_full()
                     .h(px(28.))
@@ -527,6 +533,7 @@ pub(in crate::desktop) fn render_prose_bubble_menu(
                     )
                     .child(
                         Button::new("bubble-color")
+                            .cursor_pointer()
                             .ghost()
                             .selected(
                                 color_open || active_fg_rgb.is_some() || active_bg_rgb.is_some(),
@@ -645,6 +652,7 @@ pub(in crate::desktop) fn render_prose_bubble_menu(
                         d.child(div().w(px(1.)).h(px(16.)).mx(px(3.)).bg(rgb(bp.edge)))
                             .child(
                                 Button::new("bubble-ai")
+                                    .cursor_pointer()
                                     .ghost()
                                     .h(px(26.))
                                     .px(px(8.))

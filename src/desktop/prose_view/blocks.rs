@@ -498,6 +498,7 @@ pub(super) fn render_block_node(
                                 .items_center()
                                 .child(
                                     Button::new(("task", my_task_id))
+                                        .cursor_pointer()
                                         .ghost()
                                         .w(px(24.))
                                         .h(px(24.))
@@ -869,6 +870,7 @@ pub(super) fn render_block_node(
                                 .into_any_element()
                         } else {
                             Button::new(("code-language", block_id))
+                                .cursor_pointer()
                                 .ghost()
                                 .h(px(24.))
                                 .px(px(7.))
@@ -892,6 +894,7 @@ pub(super) fn render_block_node(
                                 .group_hover(code_group, |s| s.opacity(1.))
                                 .child(
                                     Button::new(("copy-code", block_id))
+                                        .cursor_pointer()
                                         .ghost()
                                         .h(px(24.))
                                         .px(px(7.))
@@ -926,6 +929,7 @@ pub(super) fn render_block_node(
                                 .when(!writer.read_only, |d| {
                                     d.child(
                                         Button::new(("continue-code", block_id))
+                                            .cursor_pointer()
                                             .ghost()
                                             .h(px(24.))
                                             .px(px(7.))

@@ -576,6 +576,7 @@ pub(super) fn render_math_editor_card(
                         .gap(px(2.))
                         .child(
                             Button::new(("copy-math", node_pos))
+                                .cursor_pointer()
                                 .ghost()
                                 .h(px(24.))
                                 .px(px(7.))
@@ -609,6 +610,7 @@ pub(super) fn render_math_editor_card(
                         .when(!writer.read_only, |d| {
                             d.child(
                                 Button::new(("continue-math", node_pos))
+                                    .cursor_pointer()
                                     .ghost()
                                     .h(px(24.))
                                     .px(px(7.))

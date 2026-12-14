@@ -729,6 +729,7 @@ impl Render for Writer {
                     let box_top = row.origin.y - viewport.top() + (row.line_height - px(32.)) / 2.;
                     root = root.child(
                         Button::new(("task", range.start))
+                            .cursor_pointer()
                             .ghost()
                             .w(px(32.))
                             .h(px(32.))
@@ -794,6 +795,7 @@ impl Render for Writer {
                             .text_color(rgb(p.muted))
                             .child(
                                 Button::new(("code-language", index))
+                                    .cursor_pointer()
                                     .ghost()
                                     .h(px(26.))
                                     .px(px(8.))
@@ -814,6 +816,7 @@ impl Render for Writer {
                                     .gap(px(2.))
                                     .child(
                                         Button::new(("copy-code", index))
+                                            .cursor_pointer()
                                             .ghost()
                                             .h(px(26.))
                                             .px(px(8.))
@@ -859,6 +862,7 @@ impl Render for Writer {
                                     )
                                     .child(
                                         Button::new(("continue-code", index))
+                                            .cursor_pointer()
                                             .ghost()
                                             .h(px(26.))
                                             .px(px(8.))
@@ -911,6 +915,7 @@ impl Render for Writer {
                                             tip: &'static str,
                                             op: usize| {
                                 Button::new(id)
+                                    .cursor_pointer()
                                     .ghost()
                                     .h(px(26.))
                                     .px(px(7.))
@@ -1517,6 +1522,7 @@ impl Render for Writer {
                         }))
                         .child(
                             Button::new(("slash", 12usize))
+                                .cursor_pointer()
                                 .ghost()
                                 .h(px(row_h))
                                 .w_full()
@@ -1622,6 +1628,7 @@ impl Render for Writer {
                         }))
                         .child(
                             Button::new(("slash", index))
+                                .cursor_pointer()
                                 .ghost()
                                 .h(px(row_h))
                                 .w_full()

@@ -1605,7 +1605,7 @@ fn classify_delete_disposition(
 
 #[cfg(test)]
 mod tests {
-    use super::{DeleteTabDisposition, classify_delete_disposition, path_matches_target};
+    use super::{DeleteTabDisposition, classify_delete_disposition};
     use std::path::Path;
 
     #[test]
@@ -1645,11 +1645,11 @@ mod tests {
 
         #[cfg(target_os = "windows")]
         {
-            assert!(path_matches_target(
+            assert!(super::path_matches_target(
                 Path::new(r"C:\Vault\Notes\Sub\Doc.md"),
                 Path::new("c:/vault/notes")
             ));
-            assert!(!path_matches_target(
+            assert!(!super::path_matches_target(
                 Path::new(r"C:\Vault\Notes2\Doc.md"),
                 Path::new(r"C:\Vault\Notes")
             ));

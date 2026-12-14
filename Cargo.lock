@@ -4726,6 +4726,7 @@ dependencies = [
  "log",
  "markdown",
  "markup5ever_rcdom",
+ "markverse-rich-editor",
  "markverse-win-jumplist",
  "mermaid-rs-renderer",
  "pulldown-cmark",
@@ -4747,6 +4748,19 @@ dependencies = [
  "markverse",
  "mermaid-rs-renderer",
  "syntect",
+]
+
+[[package]]
+name = "markverse-rich-editor"
+version = "0.1.14"
+dependencies = [
+ "html5ever",
+ "log",
+ "markdown",
+ "markup5ever_rcdom",
+ "regex",
+ "serde_json",
+ "unicode-segmentation",
 ]
 
 [[package]]

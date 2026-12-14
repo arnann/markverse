@@ -11,10 +11,13 @@ fmt:
 	cargo fmt --check
 
 core-check:
+	cargo clippy --locked -p markverse-rich-editor --all-targets -- -D warnings
 	cargo clippy --locked --no-default-features --all-targets -- -D warnings
+	cargo test --locked -p markverse-rich-editor
 	cargo test --locked --no-default-features
 
 test:
+	cargo test --locked -p markverse-rich-editor
 	cargo test --locked --no-default-features
 	cargo test --locked --lib
 	cargo test --locked -p markverse-win-jumplist

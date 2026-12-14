@@ -26,7 +26,9 @@ jobs:
       - uses: actions/checkout@v7
       - run: rustup show active-toolchain
       - run: cargo fmt --check
+      - run: cargo clippy --locked -p markverse-rich-editor --all-targets -- -D warnings
       - run: cargo clippy --locked --no-default-features --all-targets -- -D warnings
+      - run: cargo test --locked -p markverse-rich-editor
       - run: cargo test --locked --no-default-features
 
   desktop:

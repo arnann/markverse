@@ -3067,11 +3067,12 @@ impl Workbench {
                             ),
                     )
                     .when(
-                        matches!(
-                            self.ai_speech.read(cx).status(),
-                            gpui_kit::component::speech::SpeechStatus::Recording
-                                | gpui_kit::component::speech::SpeechStatus::Stopping
-                        ),
+                        self.prefs.ai.speech_enabled
+                            && matches!(
+                                self.ai_speech.read(cx).status(),
+                                gpui_kit::component::speech::SpeechStatus::Recording
+                                    | gpui_kit::component::speech::SpeechStatus::Stopping
+                            ),
                         |d| {
                             d.child(
                                 div().w_full().px(px(12.)).py(px(2.)).child(
@@ -3329,14 +3330,16 @@ impl Workbench {
                                                     .child(icon("chevron").with_size(px(9.))),
                                             ),
                                     )
-                                    .child(
-                                        gpui_kit::component::speech::SpeechButton::new(
-                                            &self.ai_speech,
+                                    .when(self.prefs.ai.speech_enabled, |d| {
+                                        d.child(
+                                            gpui_kit::component::speech::SpeechButton::new(
+                                                &self.ai_speech,
+                                            )
+                                            .small()
+                                            .disabled(self.ai_chat_busy)
+                                            .when(!self.ai_chat_busy, |b| b.cursor_pointer()),
                                         )
-                                        .small()
-                                        .disabled(self.ai_chat_busy)
-                                        .when(!self.ai_chat_busy, |b| b.cursor_pointer()),
-                                    )
+                                    })
                                     .child({
                                         let can_send =
                                             !self.ai_chat_input.read(cx).value().trim().is_empty();

@@ -202,6 +202,83 @@ impl Writer {
                 st.set_placeholder(placeholder, window, c);
             });
         }
+        if self.inline_ai_speech.is_none() {
+            let speech = cx.new(gpui_kit::component::speech::SpeechState::new);
+            let sub = cx.subscribe_in(
+                &speech,
+                window,
+                |s, _, ev: &gpui_kit::component::speech::SpeechEvent, w, c| {
+                    use gpui_kit::component::speech::SpeechEvent;
+                    let merge = |base: &str, spoken: &str| -> String {
+                        let spoken = spoken.trim();
+                        if base.is_empty() {
+                            return spoken.to_owned();
+                        }
+                        if spoken.is_empty() {
+                            return base.to_owned();
+                        }
+                        let needs_space = base
+                            .chars()
+                            .last()
+                            .is_some_and(|ch| ch.is_ascii_alphanumeric())
+                            && spoken
+                                .chars()
+                                .next()
+                                .is_some_and(|ch| ch.is_ascii_alphanumeric());
+                        if needs_space {
+                            format!("{base} {spoken}")
+                        } else {
+                            format!("{base}{spoken}")
+                        }
+                    };
+                    match ev {
+                        SpeechEvent::Started => {
+                            s.inline_ai_speech_base = s
+                                .inline_ai_prompt
+                                .as_ref()
+                                .map(|i| i.read(c).value().to_string())
+                                .unwrap_or_default();
+                            c.notify();
+                        }
+                        SpeechEvent::Partial(text) => {
+                            let merged = merge(&s.inline_ai_speech_base, text.as_ref());
+                            if let Some(input) = &s.inline_ai_prompt {
+                                input.update(c, |st, c| st.set_value(&merged, w, c));
+                            }
+                            c.notify();
+                        }
+                        SpeechEvent::Final(text) => {
+                            let base = std::mem::take(&mut s.inline_ai_speech_base);
+                            let merged = merge(&base, text.as_ref());
+                            if let Some(input) = &s.inline_ai_prompt {
+                                input.update(c, |st, c| st.set_value(&merged, w, c));
+                                w.focus(&input.focus_handle(c), c);
+                            }
+                            c.notify();
+                        }
+                        SpeechEvent::Cancelled => {
+                            let base = std::mem::take(&mut s.inline_ai_speech_base);
+                            if let Some(input) = &s.inline_ai_prompt {
+                                input.update(c, |st, c| st.set_value(&base, w, c));
+                            }
+                            c.notify();
+                        }
+                        SpeechEvent::Error(err) => {
+                            s.inline_ai_speech_base.clear();
+                            c.emit(super::Changed::SpeechError(err.clone()));
+                            c.notify();
+                        }
+                    }
+                },
+            );
+            self.inline_ai_speech = Some(speech);
+            self.inline_ai_speech_sub = Some(sub);
+        } else if let Some(speech) = &self.inline_ai_speech
+            && speech.read(cx).status().is_active()
+        {
+            self.inline_ai_speech_base.clear();
+            speech.update(cx, |st, c| st.cancel(c));
+        }
         self.inline_ai = Some(session);
         self.inline_ai_input_open = true;
         self.inline_ai_refine_open = false;
@@ -351,6 +428,12 @@ impl Writer {
             return;
         };
         let text = input.read(cx).value().trim().to_owned();
+        if let Some(speech) = &self.inline_ai_speech
+            && speech.read(cx).status().is_active()
+        {
+            self.inline_ai_speech_base.clear();
+            speech.update(cx, |st, c| st.cancel(c));
+        }
         if !text.is_empty() {
             self.submit_inline_ai(text, window, cx);
         } else if let Some(is_draft) = self.inline_ai.as_ref().map(|s| s.is_draft()) {
@@ -467,6 +550,12 @@ impl Writer {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if let Some(speech) = &self.inline_ai_speech
+            && speech.read(cx).status().is_active()
+        {
+            self.inline_ai_speech_base.clear();
+            speech.update(cx, |st, c| st.cancel(c));
+        }
         if let Some(mut session) = self.inline_ai.take() {
             session.cancel_inflight();
             self.inline_ai_input_open = false;

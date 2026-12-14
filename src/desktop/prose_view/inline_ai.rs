@@ -317,6 +317,7 @@ pub(super) fn render_inline_ai_panel(
     }
 
     // Bottom Anchored Magic Wand Capsule (single-row, zero nested borders)
+    let is_casting = matches!(session.phase, InlineAiPhase::Streaming { .. });
     let wand_badge = |accent_alpha_dark: f32, accent_alpha_light: f32| {
         div()
             .size(px(26.))
@@ -331,7 +332,10 @@ pub(super) fn render_inline_ai_panel(
             .items_center()
             .justify_center()
             .text_color(rgb(fp.accent))
-            .child(icon("wand").with_size(px(13.)))
+            .child(
+                crate::desktop::controls::AnimatedWand::new("inline-ai-wand-icon", px(13.5))
+                    .casting(is_casting),
+            )
     };
 
     let hairline = || {
@@ -396,6 +400,21 @@ pub(super) fn render_inline_ai_panel(
                         .gap(px(4.))
                         .flex_shrink_0()
                         .pb(px(1.))
+                        .when(writer.ai_speech_enabled, |d| {
+                            d.when_some(writer.inline_ai_speech.as_ref(), |d, speech| {
+                                d.child(
+                                    div()
+                                        .on_mouse_down(MouseButton::Left, |_, _, c| {
+                                            c.stop_propagation()
+                                        })
+                                        .child(
+                                            gpui_kit::component::speech::SpeechButton::new(speech)
+                                                .small()
+                                                .cursor_pointer(),
+                                        ),
+                                )
+                            })
+                        })
                         .child(
                             div()
                                 .id("inline-ai-send")
@@ -447,6 +466,25 @@ pub(super) fn render_inline_ai_panel(
                                 .child(icon("close").with_size(px(11.))),
                         ),
                 );
+
+            let speech_wave = if writer.ai_speech_enabled
+                && let Some(speech) = writer.inline_ai_speech.as_ref()
+                && matches!(
+                    speech.read(cx).status(),
+                    gpui_kit::component::speech::SpeechStatus::Recording
+                        | gpui_kit::component::speech::SpeechStatus::Stopping
+                ) {
+                Some(
+                    div().w_full().max_w(px(500.)).px(px(14.)).py(px(2.)).child(
+                        gpui_kit::component::speech::SpeechWaveform::new(speech)
+                            .liquid()
+                            .large()
+                            .w_full(),
+                    ),
+                )
+            } else {
+                None
+            };
 
             let mut quick_row = div()
                 .flex()
@@ -583,6 +621,7 @@ pub(super) fn render_inline_ai_panel(
                 .flex_col()
                 .gap(px(6.))
                 .child(input_bar)
+                .when_some(speech_wave, |d, wave| d.child(wave))
                 .child(quick_row)
                 .into_any_element()
         }

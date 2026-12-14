@@ -105,6 +105,7 @@ impl Workbench {
         let tab_size = self.prefs.tab_size;
         let load_remote_images = self.prefs.media.load_remote_images;
         let ai_enabled = self.prefs.ai.enabled;
+        let ai_speech_enabled = self.prefs.ai.speech_enabled;
         let language = self.prefs.language;
         for tab in &self.tabs {
             tab.writer.update(c, |writer, c| {
@@ -114,6 +115,7 @@ impl Workbench {
                 writer.code_size = code_size;
                 writer.code_ligatures = code_ligatures;
                 writer.ai_enabled = ai_enabled;
+                writer.ai_speech_enabled = ai_speech_enabled;
                 writer.language = language;
                 writer.column = self.column;
                 writer.table_auto_width = self.prefs.table_auto_width;

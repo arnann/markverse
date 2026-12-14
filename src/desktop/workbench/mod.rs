@@ -447,6 +447,133 @@ impl Workbench {
         })
         .detach();
     }
+    pub(in crate::desktop) fn toggle_ai_speech_enabled(&mut self, c: &mut Context<Self>) {
+        self.prefs.ai.speech_enabled = !self.prefs.ai.speech_enabled;
+        if !self.prefs.ai.speech_enabled {
+            if self.ai_speech.read(c).status().is_active() {
+                self.ai_speech_base.clear();
+                self.ai_speech.update(c, |st, c| st.cancel(c));
+            }
+            for tab in &self.tabs {
+                tab.writer.update(c, |wr, c| {
+                    wr.ai_speech_enabled = false;
+                    if let Some(sp) = &wr.inline_ai_speech
+                        && sp.read(c).status().is_active()
+                    {
+                        wr.inline_ai_speech_base.clear();
+                        sp.update(c, |st, c| st.cancel(c));
+                    }
+                    c.notify();
+                });
+            }
+        } else {
+            for tab in &self.tabs {
+                tab.writer.update(c, |wr, c| {
+                    wr.ai_speech_enabled = true;
+                    c.notify();
+                });
+            }
+        }
+        c.notify();
+        self.persist_preferences(c);
+    }
+
+    pub(in crate::desktop) fn handle_speech_error(
+        &mut self,
+        err: &gpui_kit::component::speech::SpeechError,
+        w: &mut Window,
+        c: &mut Context<Self>,
+    ) {
+        use gpui_kit::component::speech::SpeechError;
+        let is_zh = matches!(self.prefs.language, UiLanguage::ZhCn | UiLanguage::ZhTw);
+        match err {
+            SpeechError::PermissionDenied => {
+                let settings_url = if cfg!(target_os = "windows") {
+                    Some("ms-settings:privacy-microphone".to_owned())
+                } else if cfg!(target_os = "macos") {
+                    Some(
+                        "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone"
+                            .to_owned(),
+                    )
+                } else {
+                    None
+                };
+                self.show_panel(
+                    Panel::SpeechSetup {
+                        title: if is_zh {
+                            "需要麦克风与语音识别权限".into()
+                        } else {
+                            "Microphone & Speech Permission Required".into()
+                        },
+                        body: if is_zh {
+                            "MarkVerse 未获得麦克风或系统语音识别授权，请在系统隐私设置中允许 MarkVerse 访问后重试。".into()
+                        } else {
+                            "MarkVerse does not have permission to access the microphone or system speech recognition. Enable access in System Settings and try again.".into()
+                        },
+                        settings_url,
+                        action_label: if is_zh {
+                            "前往系统设置".into()
+                        } else {
+                            "Open System Settings".into()
+                        },
+                    },
+                    w,
+                    c,
+                );
+            }
+            SpeechError::NoInputDevice => {
+                self.notice = Some(if is_zh {
+                    "未检测到可用的麦克风输入设备".into()
+                } else {
+                    "No microphone input device detected".into()
+                });
+                c.notify();
+            }
+            SpeechError::Unsupported => {
+                self.notice = Some(if is_zh {
+                    "当前系统不支持原生语音识别".into()
+                } else {
+                    "Native speech recognition is not supported on this platform".into()
+                });
+                c.notify();
+            }
+            SpeechError::Input(e) | SpeechError::Recognizer(e) => {
+                let raw = e.to_string();
+                if raw.contains("Online speech recognition is turned off") {
+                    self.show_panel(
+                        Panel::SpeechSetup {
+                            title: if is_zh {
+                                "需要开启系统联机语音识别".into()
+                            } else {
+                                "Enable Online Speech Recognition".into()
+                            },
+                            body: if is_zh {
+                                "Windows「联机语音识别」当前处于关闭状态。点击下方按钮跳转到「设置 → 隐私和安全性 → 语音」开启开关后，即可直接使用语音输入。".into()
+                            } else {
+                                "Windows Online Speech Recognition is currently turned off. Open Settings → Privacy & security → Speech and turn on Online speech recognition to use voice dictation.".into()
+                            },
+                            settings_url: Some("ms-settings:privacy-speech".to_owned()),
+                            action_label: if is_zh {
+                                "前往语音设置".into()
+                            } else {
+                                "Open Speech Settings".into()
+                            },
+                        },
+                        w,
+                        c,
+                    );
+                } else {
+                    self.notice = Some(if is_zh {
+                        format!("语音识别失败：{raw}")
+                    } else {
+                        format!("Speech recognition failed: {raw}")
+                    });
+                    c.notify();
+                }
+            }
+        }
+    }
+
     pub(in crate::desktop) fn persist_preferences(&mut self, c: &mut Context<Self>) {
         if self.ephemeral {
             return;
@@ -916,7 +1043,7 @@ impl Workbench {
                 &ai_speech,
                 window,
                 |s, _, event: &gpui_kit::component::speech::SpeechEvent, w, c| {
-                    use gpui_kit::component::speech::{SpeechError, SpeechEvent};
+                    use gpui_kit::component::speech::SpeechEvent;
                     let merge = |base: &str, spoken: &str| -> String {
                         let spoken = spoken.trim();
                         if base.is_empty() {
@@ -965,95 +1092,7 @@ impl Workbench {
                         }
                         SpeechEvent::Error(err) => {
                             s.ai_speech_base.clear();
-                            let is_zh = matches!(
-                                s.prefs.language,
-                                UiLanguage::ZhCn | UiLanguage::ZhTw
-                            );
-                            match err {
-                                SpeechError::PermissionDenied => {
-                                    let settings_url = if cfg!(target_os = "windows") {
-                                        Some("ms-settings:privacy-microphone".to_owned())
-                                    } else if cfg!(target_os = "macos") {
-                                        Some("x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone".to_owned())
-                                    } else {
-                                        None
-                                    };
-                                    s.show_panel(
-                                        Panel::SpeechSetup {
-                                            title: if is_zh {
-                                                "需要麦克风与语音识别权限".into()
-                                            } else {
-                                                "Microphone & Speech Permission Required".into()
-                                            },
-                                            body: if is_zh {
-                                                "MarkVerse 未获得麦克风或系统语音识别授权，请在系统隐私设置中允许 MarkVerse 访问后重试。".into()
-                                            } else {
-                                                "MarkVerse does not have permission to access the microphone or system speech recognition. Enable access in System Settings and try again.".into()
-                                            },
-                                            settings_url,
-                                            action_label: if is_zh {
-                                                "前往系统设置".into()
-                                            } else {
-                                                "Open System Settings".into()
-                                            },
-                                        },
-                                        w,
-                                        c,
-                                    );
-                                }
-                                SpeechError::NoInputDevice => {
-                                    s.notice = Some(if is_zh {
-                                        "未检测到可用的麦克风输入设备".into()
-                                    } else {
-                                        "No microphone input device detected".into()
-                                    });
-                                    c.notify();
-                                }
-                                SpeechError::Unsupported => {
-                                    s.notice = Some(if is_zh {
-                                        "当前系统不支持原生语音识别".into()
-                                    } else {
-                                        "Native speech recognition is not supported on this platform".into()
-                                    });
-                                    c.notify();
-                                }
-                                SpeechError::Input(e) | SpeechError::Recognizer(e) => {
-                                    let raw = e.to_string();
-                                    if raw.contains("Online speech recognition is turned off") {
-                                        s.show_panel(
-                                            Panel::SpeechSetup {
-                                                title: if is_zh {
-                                                    "需要开启系统联机语音识别".into()
-                                                } else {
-                                                    "Enable Online Speech Recognition".into()
-                                                },
-                                                body: if is_zh {
-                                                    "Windows「联机语音识别」当前处于关闭状态。点击下方按钮跳转到「设置 → 隐私和安全性 → 语音」开启开关后，即可直接使用语音输入。".into()
-                                                } else {
-                                                    "Windows Online Speech Recognition is currently turned off. Open Settings → Privacy & security → Speech and turn on Online speech recognition to use voice dictation.".into()
-                                                },
-                                                settings_url: Some(
-                                                    "ms-settings:privacy-speech".to_owned(),
-                                                ),
-                                                action_label: if is_zh {
-                                                    "前往语音设置".into()
-                                                } else {
-                                                    "Open Speech Settings".into()
-                                                },
-                                            },
-                                            w,
-                                            c,
-                                        );
-                                    } else {
-                                        s.notice = Some(if is_zh {
-                                            format!("语音识别失败：{raw}")
-                                        } else {
-                                            format!("Speech recognition failed: {raw}")
-                                        });
-                                        c.notify();
-                                    }
-                                }
-                            }
+                            s.handle_speech_error(err, w, c);
                         }
                     }
                 },

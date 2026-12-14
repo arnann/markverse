@@ -1840,6 +1840,30 @@ impl I18n {
         }
     }
 
+    pub fn set_ai_speech_enabled(self) -> &'static str {
+        match self.0 {
+            UiLanguage::ZhCn => "语音输入",
+            UiLanguage::ZhTw => "語音輸入",
+            UiLanguage::En => "Voice input",
+            UiLanguage::Ja => "音声入力",
+            UiLanguage::Ko => "음성 입력",
+        }
+    }
+
+    pub fn set_ai_speech_enabled_desc(self) -> &'static str {
+        match self.0 {
+            UiLanguage::ZhCn => "在 AI 助手与行内魔法棒输入框中启用系统原生语音听写",
+            UiLanguage::ZhTw => "在 AI 助手與行內魔法棒輸入框中啟用系統原生語音聽寫",
+            UiLanguage::En => {
+                "Enable native OS voice dictation in AI Assistant and Inline Magic Wand"
+            }
+            UiLanguage::Ja => {
+                "AI アシスタントとインライン魔法の杖で OS ネイティブ音声入力を有効にします"
+            }
+            UiLanguage::Ko => "AI 어시스턴트 및 인라인 매직 완드에서 OS 기본 음성 받아쓰기 사용",
+        }
+    }
+
     pub fn recovery_skipped_missing_files(self, count: usize) -> String {
         match self.0 {
             UiLanguage::ZhCn => format!("上次打开的 {count} 个文件已不存在，已跳过恢复"),

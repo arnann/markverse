@@ -126,6 +126,7 @@ pub enum Changed {
     EnterWriteMode,
     AskAiSelection,
     ReadOnlyHint,
+    SpeechError(gpui_kit::component::speech::SpeechError),
 }
 impl EventEmitter<Changed> for Writer {}
 
@@ -219,12 +220,17 @@ pub struct Writer {
     pub(in crate::desktop) inline_ai: Option<crate::ai::InlineAiSession>,
     pub(in crate::desktop) inline_ai_prompt:
         Option<Entity<gpui_kit::component::input::TextareaState>>,
+    pub(in crate::desktop) inline_ai_speech:
+        Option<Entity<gpui_kit::component::speech::SpeechState>>,
+    pub(in crate::desktop) inline_ai_speech_base: String,
+    pub(in crate::desktop) ai_speech_enabled: bool,
     pub(in crate::desktop) inline_ai_input_open: bool,
     pub(in crate::desktop) inline_ai_refine_open: bool,
     pub(in crate::desktop) inline_ai_diff_open: bool,
     pub(in crate::desktop) inline_ai_morph: Option<(std::time::Instant, f32, f32)>,
     pub(in crate::desktop) inline_ai_refine_morph: Option<(std::time::Instant, f32, f32)>,
     inline_ai_prompt_sub: Option<Subscription>,
+    inline_ai_speech_sub: Option<Subscription>,
     pub(in crate::desktop) text_color_picker:
         Option<Entity<gpui_kit::component::color_picker::ColorPickerState>>,
     pub(in crate::desktop) bg_color_picker:
@@ -354,12 +360,16 @@ impl Writer {
             block_drag: None,
             inline_ai: None,
             inline_ai_prompt: None,
+            inline_ai_speech: None,
+            inline_ai_speech_base: String::new(),
+            ai_speech_enabled: true,
             inline_ai_input_open: false,
             inline_ai_refine_open: false,
             inline_ai_diff_open: false,
             inline_ai_morph: None,
             inline_ai_refine_morph: None,
             inline_ai_prompt_sub: None,
+            inline_ai_speech_sub: None,
             text_color_picker: None,
             bg_color_picker: None,
             bubble_color_open: false,

@@ -233,7 +233,10 @@ pub(in crate::desktop) fn render_prose_canvas(
                                             )
                                             .build(w, c)
                                         })
-                                        .child(icon("wand").with_size(px(13.)))
+                                        .child(crate::desktop::controls::AnimatedWand::new(
+                                            ("gutter-wand-icon", block_index),
+                                            px(13.5),
+                                        ))
                                         .on_mouse_down(
                                             MouseButton::Left,
                                             cx.listener(move |s, _, w, c| {

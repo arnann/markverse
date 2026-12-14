@@ -882,6 +882,8 @@ pub struct AiPreferences {
     pub enter_to_send: bool,
     /// When true, persist AI chat sessions locally under `<app_data_dir>/ai_history/`.
     pub save_history: bool,
+    /// When true, show native voice dictation controls in AI chat and Inline Magic Wand.
+    pub speech_enabled: bool,
 }
 
 impl Default for AiPreferences {
@@ -903,6 +905,7 @@ impl Default for AiPreferences {
             system_prompt: String::new(),
             enter_to_send: true,
             save_history: true,
+            speech_enabled: true,
         }
     }
 }
@@ -1630,6 +1633,9 @@ impl Preferences {
                 "ai_save_history" => {
                     result.ai.save_history = value.parse().map_err(io::Error::other)?;
                 }
+                "ai_speech_enabled" => {
+                    result.ai.speech_enabled = value.parse().map_err(io::Error::other)?;
+                }
                 "startup_behavior" => {
                     result.startup_behavior = StartupBehavior::parse(value)
                         .ok_or_else(|| io::Error::other("未知启动行为配置"))?;
@@ -1790,6 +1796,7 @@ ai_temperature={}\n\
 ai_system_prompt={}\n\
 ai_enter_to_send={}\n\
 ai_save_history={}\n\
+ai_speech_enabled={}\n\
 update_source={}\n\
 update_include_prerelease={}\n\
 startup_behavior={}\n\
@@ -1858,6 +1865,7 @@ update_auto_check={}\n",
             encode_multiline_setting(&self.ai.system_prompt),
             self.ai.enter_to_send,
             self.ai.save_history,
+            self.ai.speech_enabled,
             self.update_source.as_str(),
             self.update_include_prerelease,
             self.startup_behavior.as_str(),
@@ -2310,6 +2318,7 @@ mod tests {
                     "保持克制简洁的中文技术写作风格\n- 优先使用短句\n- 路径用 C:\\Docs 示例".into(),
                 enter_to_send: false,
                 save_history: false,
+                speech_enabled: false,
             },
             startup_behavior: StartupBehavior::BlankPage,
             close_behavior: CloseBehavior::Minimize,

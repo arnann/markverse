@@ -38,6 +38,7 @@ impl Workbench {
             writer.image_cache = self.image_cache.clone();
             writer.load_remote_images = self.prefs.media.load_remote_images;
             writer.ai_enabled = self.prefs.ai.enabled;
+            writer.ai_speech_enabled = self.prefs.ai.speech_enabled;
             writer.language = self.prefs.language;
         });
         let id = self.next_id;
@@ -140,6 +141,10 @@ impl Workbench {
                         },
                         c,
                     );
+                    return;
+                }
+                crate::desktop::writer::Changed::SpeechError(err) => {
+                    s.handle_speech_error(err, w, c);
                     return;
                 }
                 crate::desktop::writer::Changed::Selection => {

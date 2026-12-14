@@ -664,16 +664,44 @@ pub(in crate::desktop) fn render_prose_bubble_menu(
                                     ))
                                     .bg(bp.accent_soft(if bp.dark { 0.22 } else { 0.11 }))
                                     .text_color(rgb(bp.accent))
-                                    .child(
+                                    .child({
+                                        let wand_hover = window.use_keyed_state(
+                                            "bubble-magic-wand-btn-hover",
+                                            cx,
+                                            |_, _| (false, 0u64),
+                                        );
+                                        let wand_epoch = wand_hover.read(cx).1;
                                         div()
+                                            .id("bubble-magic-wand-inner")
                                             .flex()
                                             .items_center()
                                             .gap(px(4.))
                                             .text_size(px(12.))
                                             .font_weight(FontWeight::MEDIUM)
-                                            .child(icon("wand").with_size(px(13.)))
-                                            .child(crate::i18n::current().bubble_magic_wand),
-                                    )
+                                            .on_hover(move |&is_hovered, w, cx| {
+                                                let mut changed = false;
+                                                wand_hover.update(cx, |st, _| {
+                                                    if is_hovered && !st.0 {
+                                                        st.0 = true;
+                                                        st.1 = st.1.wrapping_add(1).max(1);
+                                                        changed = true;
+                                                    } else if !is_hovered && st.0 {
+                                                        st.0 = false;
+                                                    }
+                                                });
+                                                if changed {
+                                                    w.refresh();
+                                                }
+                                            })
+                                            .child(
+                                                crate::desktop::controls::AnimatedWand::new(
+                                                    "bubble-magic-wand-icon",
+                                                    px(13.5),
+                                                )
+                                                .trigger_epoch(wand_epoch),
+                                            )
+                                            .child(crate::i18n::current().bubble_magic_wand)
+                                    })
                                     .on_click(cx.listener(|s, _, w, c| {
                                         s.open_inline_ai_mode(None, false, w, c)
                                     })),

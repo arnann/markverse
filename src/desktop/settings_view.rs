@@ -2805,6 +2805,18 @@ impl Workbench {
                                 .into_any_element(),
                             )),
                         )
+                        .child(setting_row(
+                            t.set_ai_speech_enabled(),
+                            t.set_ai_speech_enabled_desc(),
+                            fp,
+                            UiSwitch::new(
+                                "pref-ai-speech-enabled",
+                                ai.speech_enabled,
+                                t.set_ai_speech_enabled(),
+                                fp,
+                            )
+                            .on_click(cx.listener(|s, _, _, c| s.toggle_ai_speech_enabled(c))),
+                        ))
                         .child(section_heading(t.set_ai_sec_history, fp))
                         .child(setting_row(
                             t.set_ai_save_history,

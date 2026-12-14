@@ -918,6 +918,7 @@ impl Workbench {
                     .child(
                         Button::new(("activate", id))
                             .text()
+                            .cursor_pointer()
                             .role(Role::Tab)
                             .selected(active)
                             .text_color(rgb(if active { p.ink } else { p.muted }))
@@ -1245,6 +1246,7 @@ impl Workbench {
                 .child(if has_children {
                     Button::new(("toc-fold", idx))
                         .ghost()
+                        .cursor_pointer()
                         .size(px(18.))
                         .p(px(0.))
                         .rounded(px(4.))
@@ -1277,6 +1279,7 @@ impl Workbench {
                     .into();
                     Button::new(("heading", pos))
                         .ghost()
+                        .cursor_pointer()
                         .flex_1()
                         .min_w_0()
                         .h(px(27.))
@@ -1468,6 +1471,7 @@ impl Workbench {
             .child(
                 Button::new(("folder-file", index))
                     .ghost()
+                    .cursor_pointer()
                     .h(px(28.))
                     .w_full()
                     .pl(px(base_pl + indent))
@@ -1760,6 +1764,7 @@ impl Workbench {
                         .child(
                             Button::new("sec-open-toggle")
                                 .ghost()
+                                .cursor_pointer()
                                 .flex_1()
                                 .min_w_0()
                                 .h(px(24.))
@@ -1855,6 +1860,7 @@ impl Workbench {
                         .child(
                             Button::new(("file", tab_id))
                                 .ghost()
+                                .cursor_pointer()
                                 .h(px(28.))
                                 .w_full()
                                 .pl(px(27.))
@@ -1954,6 +1960,7 @@ impl Workbench {
                 .child(
                     Button::new("sec-folder-toggle")
                         .ghost()
+                        .cursor_pointer()
                         .flex_1()
                         .min_w_0()
                         .h(px(24.))
@@ -2156,6 +2163,7 @@ impl Workbench {
                 div().h(px(26.)).px(px(4.)).flex().items_center().child(
                     Button::new("sec-recent-toggle")
                         .ghost()
+                        .cursor_pointer()
                         .flex_1()
                         .min_w_0()
                         .h(px(24.))
@@ -2246,6 +2254,7 @@ impl Workbench {
                         .child(
                             Button::new(("sidebar-recent", r_idx))
                                 .ghost()
+                                .cursor_pointer()
                                 .h(px(27.))
                                 .w_full()
                                 .pl(px(27.))
@@ -2367,6 +2376,7 @@ impl Workbench {
                     .child(
                         Button::new("open-folder")
                             .ghost()
+                            .cursor_pointer()
                             .h(px(30.))
                             .w_full()
                             .px(px(8.))
@@ -2697,6 +2707,7 @@ impl Workbench {
                     .child(
                         Button::new("footer-outline")
                             .ghost()
+                            .cursor_pointer()
                             .h(px(22.))
                             .px(px(7.))
                             .rounded(px(5.))
@@ -2733,6 +2744,7 @@ impl Workbench {
                         d.child(
                             Button::new("footer-source")
                                 .ghost()
+                                .cursor_pointer()
                                 .h(px(22.))
                                 .px(px(7.))
                                 .rounded(px(5.))

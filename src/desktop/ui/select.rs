@@ -154,6 +154,7 @@ impl RenderOnce for UiSelectTrigger {
 
         let mut btn = Button::new(self.id)
             .outline()
+            .cursor_pointer()
             .open(self.open)
             .w(px(self.width))
             .h(px(32.))
@@ -355,6 +356,7 @@ impl RenderOnce for UiSelectPopover {
                     item_index += 1;
                     let btn = Button::new(("select-opt", idx))
                         .ghost()
+                        .cursor_pointer()
                         .h(px(32.))
                         .w_full()
                         .px(px(9.))

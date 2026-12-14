@@ -245,6 +245,7 @@ impl RenderOnce for UiToast {
                 d.child(
                     Button::new(dismiss_id)
                         .ghost()
+                        .cursor_pointer()
                         .size(px(22.))
                         .p(px(0.))
                         .rounded(px(6.))

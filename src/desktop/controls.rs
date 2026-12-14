@@ -18,6 +18,7 @@ pub(super) struct IconButton {
     quiet: bool,
     active: bool,
     danger: bool,
+    disabled: bool,
     glyph_size: f32,
 }
 
@@ -43,6 +44,7 @@ impl IconButton {
             quiet: false,
             active: false,
             danger: false,
+            disabled: false,
             glyph_size: 16.,
         }
     }
@@ -69,6 +71,7 @@ impl IconButton {
     }
 
     pub fn disabled(mut self, disabled: bool) -> Self {
+        self.disabled = disabled;
         self.button = self.button.disabled(disabled);
         self
     }
@@ -85,7 +88,10 @@ impl IconButton {
 impl RenderOnce for IconButton {
     fn render(self, _window: &mut Window, _cx: &mut App) -> impl IntoElement {
         let p = self.palette;
-        let mut btn = self.button.selected(self.active);
+        let mut btn = self
+            .button
+            .selected(self.active)
+            .when(!self.disabled, |b| b.cursor_pointer());
 
         if self.active {
             btn = btn

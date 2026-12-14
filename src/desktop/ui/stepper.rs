@@ -86,6 +86,7 @@ impl RenderOnce for UiStepper {
                 .when(is_left, |b| b.rounded_l(px(7.)).rounded_r(px(0.)))
                 .when(!is_left, |b| b.rounded_r(px(7.)).rounded_l(px(0.)))
                 .disabled(!enabled)
+                .when(enabled, |b| b.cursor_pointer())
                 .accessibility_label(label.clone())
                 .tooltip(label)
                 .child(icon(glyph).with_size(px(13.)));

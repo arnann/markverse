@@ -168,6 +168,8 @@ cat > "$bundle/Contents/Info.plist" <<PLIST
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleShortVersionString</key><string>$app_version</string>
 <key>CFBundleVersion</key><string>$app_version</string>
+<key>NSMicrophoneUsageDescription</key><string>MarkVerse uses the microphone for optional voice dictation in the AI assistant.</string>
+<key>NSSpeechRecognitionUsageDescription</key><string>MarkVerse uses on-device speech recognition for optional voice input in the AI assistant.</string>
 <key>CFBundleIconFile</key><string>$icon</string>
 <key>NSHighResolutionCapable</key><true/>
 <key>LSMinimumSystemVersion</key><string>13.0</string>

@@ -376,6 +376,10 @@ impl Workbench {
             Some(p) => p.trim().to_owned(),
             None => self.ai_chat_input.read(c).value().trim().to_owned(),
         };
+        if self.ai_speech.read(c).status().is_active() {
+            self.ai_speech_base.clear();
+            self.ai_speech.update(c, |st, c| st.cancel(c));
+        }
         if user_text.is_empty() {
             return;
         }
@@ -1149,10 +1153,6 @@ impl Workbench {
         let active_channel_id = resolved_primary
             .as_ref()
             .map(|(ch, _)| ch.id.clone())
-            .unwrap_or_default();
-        let active_channel_name = resolved_primary
-            .as_ref()
-            .map(|(ch, _)| ch.display_name().to_owned())
             .unwrap_or_default();
         let active_model = resolved_primary
             .as_ref()
@@ -2663,6 +2663,7 @@ impl Workbench {
                     )
                     .child(
                         Button::new(("ai-ctx-rm", idx))
+                            .cursor_pointer()
                             .ghost()
                             .size(px(16.))
                             .p(px(0.))
@@ -2753,6 +2754,7 @@ impl Workbench {
                     row_idx += 1;
                     list = list.child(
                         Button::new(("ai-model-opt", idx))
+                            .cursor_pointer()
                             .ghost()
                             .w_full()
                             .h(px(30.))
@@ -2816,11 +2818,7 @@ impl Workbench {
                 );
             }
 
-            let header_label: SharedString = if self.prefs.ai.channels.len() > 1 {
-                t.set_ai_sec_channels.into()
-            } else {
-                active_channel_name.clone().into()
-            };
+            let header_label: SharedString = t.set_ai_sec_channels.into();
 
             Some(
                 div()
@@ -3068,6 +3066,25 @@ impl Workbench {
                                     .aria_label(t.ai_chat_input_aria),
                             ),
                     )
+                    .when(
+                        matches!(
+                            self.ai_speech.read(cx).status(),
+                            gpui_kit::component::speech::SpeechStatus::Recording
+                                | gpui_kit::component::speech::SpeechStatus::Stopping
+                        ),
+                        |d| {
+                            d.child(
+                                div().w_full().px(px(12.)).py(px(2.)).child(
+                                    gpui_kit::component::speech::SpeechWaveform::new(
+                                        &self.ai_speech,
+                                    )
+                                    .liquid()
+                                    .large()
+                                    .w_full(),
+                                ),
+                            )
+                        },
+                    )
                     .child(
                         div()
                             .relative()
@@ -3163,6 +3180,7 @@ impl Workbench {
                                     .gap(px(4.))
                                     .child(
                                         Button::new("ai-ctx-trigger")
+                                            .cursor_pointer()
                                             .ghost()
                                             .h(px(24.))
                                             .px(px(7.))
@@ -3193,6 +3211,7 @@ impl Workbench {
                                     )
                                     .child(
                                         Button::new("ai-composer-model-pill")
+                                            .cursor_pointer()
                                             .ghost()
                                             .min_w_0()
                                             .h(px(24.))
@@ -3310,6 +3329,14 @@ impl Workbench {
                                                     .child(icon("chevron").with_size(px(9.))),
                                             ),
                                     )
+                                    .child(
+                                        gpui_kit::component::speech::SpeechButton::new(
+                                            &self.ai_speech,
+                                        )
+                                        .small()
+                                        .disabled(self.ai_chat_busy)
+                                        .when(!self.ai_chat_busy, |b| b.cursor_pointer()),
+                                    )
                                     .child({
                                         let can_send =
                                             !self.ai_chat_input.read(cx).value().trim().is_empty();
@@ -3325,7 +3352,10 @@ impl Workbench {
                                             .h(px(28.))
                                             .px(px(12.))
                                             .rounded_full()
-                                            .disabled(!self.ai_chat_busy && !can_send);
+                                            .disabled(!self.ai_chat_busy && !can_send)
+                                            .when(self.ai_chat_busy || can_send, |b| {
+                                                b.cursor_pointer()
+                                            });
                                         let send_btn = if is_primary {
                                             send_btn.primary()
                                         } else {

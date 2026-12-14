@@ -40,6 +40,7 @@ impl UiSwitch {
 impl RenderOnce for UiSwitch {
     fn render(self, _window: &mut Window, _cx: &mut App) -> impl IntoElement {
         let mut sw = Switch::new(self.id)
+            .cursor_pointer()
             .checked(self.checked)
             .accessibility_label(self.label)
             .color(rgb(self.palette.accent));

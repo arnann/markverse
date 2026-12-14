@@ -685,6 +685,7 @@ impl Workbench {
             };
             nav = nav.child(
                 Button::new(("settings-tab", idx))
+                    .cursor_pointer()
                     .ghost()
                     .h(px(34.))
                     .w_full()
@@ -1600,6 +1601,7 @@ impl Workbench {
                         };
                         row = row.child(
                             Button::new(("media-naming", idx))
+                                .cursor_pointer()
                                 .ghost()
                                 .h(px(28.))
                                 .px(px(10.))
@@ -1640,6 +1642,7 @@ impl Workbench {
                         };
                         layout_row = layout_row.child(
                             Button::new(("media-local-layout", idx))
+                                .cursor_pointer()
                                 .ghost()
                                 .h(px(28.))
                                 .px(px(10.))
@@ -3836,6 +3839,7 @@ impl Workbench {
             let label = t.theme_name(family.id, family.name, family.name_en);
             grid = grid.child(
                 Button::new(("theme", index))
+                    .cursor_pointer()
                     .ghost()
                     .h(px(74.))
                     .w(px(126.))
@@ -4431,6 +4435,7 @@ impl Workbench {
                             .when(is_downloading, |d| {
                                 d.child(
                                     Button::new("uc-cancel-dl")
+                                        .cursor_pointer()
                                         .ghost()
                                         .label(t.upd_cancel_download)
                                         .on_click(cx.listener(|s, _, _, c| {

@@ -510,6 +510,7 @@ impl Workbench {
                     .into_iter()
                     .map(|(index, label, tip, active)| {
                         Button::new(("search-option", index))
+                            .cursor_pointer()
                             .ghost()
                             .h(px(24.))
                             .px(px(8.))
@@ -1986,6 +1987,7 @@ impl Workbench {
                                 .on_hover(move |h, w, c| hover_cb(h, w, c))
                                 .child(
                                     Button::new(("fsearch-item", idx))
+                                        .cursor_pointer()
                                         .ghost()
                                         .h(px(48.))
                                         .w_full()
@@ -2127,6 +2129,7 @@ impl Workbench {
                             .on_hover(move |h, w, c| hover_cb(h, w, c))
                             .child(
                                 Button::new(("cmd-item", idx))
+                                    .cursor_pointer()
                                     .ghost()
                                     .h(px(38.))
                                     .w_full()
@@ -2859,6 +2862,46 @@ impl Workbench {
                 .into_any_element()
             }
 
+            Panel::SpeechSetup {
+                title,
+                body,
+                settings_url,
+                action_label,
+            } => {
+                let t = crate::i18n::t(self.prefs.language);
+                let mut dialog = UiDialog::new(
+                    title,
+                    p,
+                    self.panel_focus.clone(),
+                    progress,
+                    interactive,
+                    make_dismiss(),
+                )
+                .width(448.0)
+                .body_child(
+                    div()
+                        .text_size(px(13.5))
+                        .line_height(px(21.))
+                        .text_color(rgb(p.ink))
+                        .child(body),
+                )
+                .footer_right(
+                    UiButton::new("speech-setup-cancel", t.cancel, p)
+                        .tone(ButtonTone::Secondary)
+                        .on_click(cx.listener(|s, _, w, c| s.dismiss(w, c))),
+                );
+                if let Some(url) = settings_url {
+                    dialog = dialog.footer_right(
+                        UiButton::new("speech-setup-open", action_label, p)
+                            .tone(ButtonTone::Primary)
+                            .on_click(cx.listener(move |s, _, w, c| {
+                                c.open_url(&url);
+                                s.dismiss(w, c);
+                            })),
+                    );
+                }
+                dialog.into_any_element()
+            }
             Panel::Error(message) => {
                 let can_retry = self.session_error.is_some() && self.journal.is_some();
                 UiDialog::new(

@@ -31,7 +31,11 @@ impl UiSegmented {
             .segmented()
             .small()
             .selected_index(active_idx)
-            .children(options.iter().map(|(label, _)| Tab::new().label(*label)))
+            .children(
+                options
+                    .iter()
+                    .map(|(label, _)| Tab::new().cursor_pointer().label(*label)),
+            )
             .on_click(cx.listener(move |s, &idx, w, c| {
                 if let Some(&val) = values.get(idx) {
                     on_select(s, val, w, c);

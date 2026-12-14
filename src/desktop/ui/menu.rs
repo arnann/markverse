@@ -333,6 +333,7 @@ impl RenderOnce for UiMenuRow {
             .justify_start()
             .disabled(self.disabled)
             .selected(active_vis)
+            .when(!self.disabled, |b| b.cursor_pointer())
             .accessibility_label(self.label.clone())
             .when_some(self.tooltip, |b, tip| b.tooltip(tip));
 

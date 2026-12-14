@@ -97,6 +97,12 @@ pub(in crate::desktop) enum Panel {
         window: bool,
     },
     Error(String),
+    SpeechSetup {
+        title: String,
+        body: String,
+        settings_url: Option<String>,
+        action_label: String,
+    },
     Exit,
     Recent,
     Tabs,
@@ -356,6 +362,8 @@ pub struct Workbench {
     pub(in crate::desktop) lightbox_zoom: f32,
     pub(in crate::desktop) ai_chat: crate::ai::ChatConversation,
     pub(in crate::desktop) ai_chat_input: Entity<TextareaState>,
+    pub(in crate::desktop) ai_speech: Entity<gpui_kit::component::speech::SpeechState>,
+    pub(in crate::desktop) ai_speech_base: String,
     pub(in crate::desktop) ai_chat_scroll: ScrollHandle,
     pub(in crate::desktop) ai_chat_busy: bool,
     pub(in crate::desktop) ai_chat_abort: Option<crate::ai::AbortHandle>,
@@ -662,6 +670,7 @@ impl Workbench {
                 .placeholder(t.ph_ai_chat_input)
                 .submit_on_enter(Preferences::default().ai.enter_to_send)
         });
+        let ai_speech = cx.new(gpui_kit::component::speech::SpeechState::new);
         let ai_history_search =
             cx.new(|c| InputState::new(window, c).placeholder(t.ai_history_search_ph));
         let secrets = crate::secrets::default_store(preview);
@@ -904,6 +913,152 @@ impl Workbench {
                 }
             }),
             cx.subscribe_in(
+                &ai_speech,
+                window,
+                |s, _, event: &gpui_kit::component::speech::SpeechEvent, w, c| {
+                    use gpui_kit::component::speech::{SpeechError, SpeechEvent};
+                    let merge = |base: &str, spoken: &str| -> String {
+                        let spoken = spoken.trim();
+                        if base.is_empty() {
+                            return spoken.to_owned();
+                        }
+                        if spoken.is_empty() {
+                            return base.to_owned();
+                        }
+                        let needs_space = base
+                            .chars()
+                            .last()
+                            .is_some_and(|ch| ch.is_ascii_alphanumeric())
+                            && spoken
+                                .chars()
+                                .next()
+                                .is_some_and(|ch| ch.is_ascii_alphanumeric());
+                        if needs_space {
+                            format!("{base} {spoken}")
+                        } else {
+                            format!("{base}{spoken}")
+                        }
+                    };
+                    match event {
+                        SpeechEvent::Started => {
+                            s.ai_speech_base = s.ai_chat_input.read(c).value().to_string();
+                            c.notify();
+                        }
+                        SpeechEvent::Partial(text) => {
+                            let merged = merge(&s.ai_speech_base, text.as_ref());
+                            s.ai_chat_input
+                                .update(c, |st, c| st.set_value(&merged, w, c));
+                            c.notify();
+                        }
+                        SpeechEvent::Final(text) => {
+                            let base = std::mem::take(&mut s.ai_speech_base);
+                            let merged = merge(&base, text.as_ref());
+                            s.ai_chat_input
+                                .update(c, |st, c| st.set_value(&merged, w, c));
+                            w.focus(&s.ai_chat_input.focus_handle(c), c);
+                            c.notify();
+                        }
+                        SpeechEvent::Cancelled => {
+                            let base = std::mem::take(&mut s.ai_speech_base);
+                            s.ai_chat_input.update(c, |st, c| st.set_value(&base, w, c));
+                            c.notify();
+                        }
+                        SpeechEvent::Error(err) => {
+                            s.ai_speech_base.clear();
+                            let is_zh = matches!(
+                                s.prefs.language,
+                                UiLanguage::ZhCn | UiLanguage::ZhTw
+                            );
+                            match err {
+                                SpeechError::PermissionDenied => {
+                                    let settings_url = if cfg!(target_os = "windows") {
+                                        Some("ms-settings:privacy-microphone".to_owned())
+                                    } else if cfg!(target_os = "macos") {
+                                        Some("x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone".to_owned())
+                                    } else {
+                                        None
+                                    };
+                                    s.show_panel(
+                                        Panel::SpeechSetup {
+                                            title: if is_zh {
+                                                "需要麦克风与语音识别权限".into()
+                                            } else {
+                                                "Microphone & Speech Permission Required".into()
+                                            },
+                                            body: if is_zh {
+                                                "MarkVerse 未获得麦克风或系统语音识别授权，请在系统隐私设置中允许 MarkVerse 访问后重试。".into()
+                                            } else {
+                                                "MarkVerse does not have permission to access the microphone or system speech recognition. Enable access in System Settings and try again.".into()
+                                            },
+                                            settings_url,
+                                            action_label: if is_zh {
+                                                "前往系统设置".into()
+                                            } else {
+                                                "Open System Settings".into()
+                                            },
+                                        },
+                                        w,
+                                        c,
+                                    );
+                                }
+                                SpeechError::NoInputDevice => {
+                                    s.notice = Some(if is_zh {
+                                        "未检测到可用的麦克风输入设备".into()
+                                    } else {
+                                        "No microphone input device detected".into()
+                                    });
+                                    c.notify();
+                                }
+                                SpeechError::Unsupported => {
+                                    s.notice = Some(if is_zh {
+                                        "当前系统不支持原生语音识别".into()
+                                    } else {
+                                        "Native speech recognition is not supported on this platform".into()
+                                    });
+                                    c.notify();
+                                }
+                                SpeechError::Input(e) | SpeechError::Recognizer(e) => {
+                                    let raw = e.to_string();
+                                    if raw.contains("Online speech recognition is turned off") {
+                                        s.show_panel(
+                                            Panel::SpeechSetup {
+                                                title: if is_zh {
+                                                    "需要开启系统联机语音识别".into()
+                                                } else {
+                                                    "Enable Online Speech Recognition".into()
+                                                },
+                                                body: if is_zh {
+                                                    "Windows「联机语音识别」当前处于关闭状态。点击下方按钮跳转到「设置 → 隐私和安全性 → 语音」开启开关后，即可直接使用语音输入。".into()
+                                                } else {
+                                                    "Windows Online Speech Recognition is currently turned off. Open Settings → Privacy & security → Speech and turn on Online speech recognition to use voice dictation.".into()
+                                                },
+                                                settings_url: Some(
+                                                    "ms-settings:privacy-speech".to_owned(),
+                                                ),
+                                                action_label: if is_zh {
+                                                    "前往语音设置".into()
+                                                } else {
+                                                    "Open Speech Settings".into()
+                                                },
+                                            },
+                                            w,
+                                            c,
+                                        );
+                                    } else {
+                                        s.notice = Some(if is_zh {
+                                            format!("语音识别失败：{raw}")
+                                        } else {
+                                            format!("Speech recognition failed: {raw}")
+                                        });
+                                        c.notify();
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+            ),
+            cx.subscribe_in(
                 &ai_chat_input,
                 window,
                 |s, state, event: &InputEvent, w, c| match event {
@@ -1074,6 +1229,8 @@ impl Workbench {
             lightbox_zoom: 1.0,
             ai_chat: crate::ai::ChatConversation::new(),
             ai_chat_input,
+            ai_speech,
+            ai_speech_base: String::new(),
             ai_chat_scroll: ScrollHandle::new(),
             ai_chat_busy: false,
             ai_chat_abort: None,

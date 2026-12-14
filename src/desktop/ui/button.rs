@@ -127,6 +127,7 @@ impl RenderOnce for UiButton {
             .disabled(self.disabled)
             .loading(self.loading)
             .selected(self.active)
+            .when(!self.disabled && !self.loading, |b| b.cursor_pointer())
             .accessibility_label(self.label.clone())
             .when(self.full_width, |b| b.w_full())
             .when_some(self.tooltip, |b, tip| b.tooltip(tip));

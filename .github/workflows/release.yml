@@ -205,3 +205,11 @@ jobs:
     with:
       tag: ${{ inputs.tag || github.ref_name }}
     secrets: inherit
+
+  sync-atomgit-release:
+    name: Sync Release to AtomGit
+    needs: publish-release
+    uses: ./.github/workflows/sync-to-atomgit.yml
+    with:
+      tag: ${{ inputs.tag || github.ref_name }}
+    secrets: inherit

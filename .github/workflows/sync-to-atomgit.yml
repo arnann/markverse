@@ -1,4 +1,4 @@
-# Mirror MarkVerse repository and tags to AtomGit (China mirror)
+# Mirror MarkVerse repository and GitHub Releases to AtomGit (China promotional mirror)
 name: Mirror to AtomGit
 
 on:
@@ -8,7 +8,21 @@ on:
     tags:
       - '**'
   delete:
+  release:
+    types: [published, edited]
   workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Optional release tag to synchronize (leave empty to mirror code/tags only), e.g. v0.1.14'
+        required: false
+        default: ''
+        type: string
+  workflow_call:
+    inputs:
+      tag:
+        description: 'Release tag to synchronize to AtomGit, e.g. v0.1.14'
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -18,11 +32,15 @@ concurrency:
   cancel-in-progress: false
 
 env:
+  ATOMGIT_OWNER: markverse-app
+  ATOMGIT_REPO: markverse
   ATOMGIT_REPO_URL: https://atomgit.com/markverse-app/markverse.git
+  ATOMGIT_API_BASE: https://api.atomgit.com/api/v5
 
 jobs:
   mirror:
     name: Mirror code and tags to AtomGit
+    if: github.event_name != 'release' && inputs.tag == ''
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -30,6 +48,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Push main branch and tags to AtomGit mirror
         env:
@@ -38,10 +57,10 @@ jobs:
         run: |
           set -euo pipefail
           if [ -z "${ATOMGIT_TOKEN}" ]; then
-            echo "::error::Missing ATOMGIT_TOKEN repository secret."
-            exit 1
+            echo "::warning::ATOMGIT_TOKEN secret is not set; skipping AtomGit mirror."
+            exit 0
           fi
-          export ATOMGIT_USERNAME="${ATOMGIT_USERNAME:-oauth2}"
+          GIT_USER="${ATOMGIT_USERNAME:-oauth2}"
           git fetch origin main --tags --prune
           ASKPASS_SCRIPT="$(mktemp "$RUNNER_TEMP/atomgit-askpass.XXXXXX")"
           trap 'rm -f "$ASKPASS_SCRIPT"' EXIT
@@ -49,12 +68,156 @@ jobs:
           cat > "$ASKPASS_SCRIPT" <<'EOF'
           #!/usr/bin/env bash
           case "$1" in
-            *[Uu]sername*) printf '%s\n' "$ATOMGIT_USERNAME" ;;
+            *[Uu]sername*) printf '%s\n' "$GIT_USER" ;;
             *[Pp]assword*) printf '%s\n' "$ATOMGIT_TOKEN" ;;
             *) exit 1 ;;
           esac
           EOF
-          GIT_ASKPASS="$ASKPASS_SCRIPT" GIT_TERMINAL_PROMPT=0 LC_ALL=C \
+          GIT_USER="$GIT_USER" GIT_ASKPASS="$ASKPASS_SCRIPT" GIT_TERMINAL_PROMPT=0 LC_ALL=C \
             git -c credential.helper= push --force "${ATOMGIT_REPO_URL}" refs/remotes/origin/main:refs/heads/main
-          GIT_ASKPASS="$ASKPASS_SCRIPT" GIT_TERMINAL_PROMPT=0 LC_ALL=C \
+          GIT_USER="$GIT_USER" GIT_ASKPASS="$ASKPASS_SCRIPT" GIT_TERMINAL_PROMPT=0 LC_ALL=C \
             git -c credential.helper= push --force --prune "${ATOMGIT_REPO_URL}" "refs/tags/*:refs/tags/*"
+
+  sync-release:
+    name: Synchronize Release to AtomGit
+    if: github.event_name == 'release' || inputs.tag != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Ensure release tag is mirrored to AtomGit
+        shell: bash
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag }}
+          ATOMGIT_USERNAME: ${{ secrets.ATOMGIT_USERNAME }}
+          ATOMGIT_TOKEN: ${{ secrets.ATOMGIT_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "${ATOMGIT_TOKEN}" ]; then
+            echo "::warning::ATOMGIT_TOKEN secret is not set; skipping AtomGit release sync."
+            exit 0
+          fi
+          if [ -z "${RELEASE_TAG}" ]; then
+            echo "::error::Missing release tag to synchronize."
+            exit 1
+          fi
+          GIT_USER="${ATOMGIT_USERNAME:-oauth2}"
+          git fetch origin main --tags --prune
+          ASKPASS_SCRIPT="$(mktemp "$RUNNER_TEMP/atomgit-askpass.XXXXXX")"
+          trap 'rm -f "$ASKPASS_SCRIPT"' EXIT
+          chmod 700 "$ASKPASS_SCRIPT"
+          cat > "$ASKPASS_SCRIPT" <<'EOF'
+          #!/usr/bin/env bash
+          case "$1" in
+            *[Uu]sername*) printf '%s\n' "$GIT_USER" ;;
+            *[Pp]assword*) printf '%s\n' "$ATOMGIT_TOKEN" ;;
+            *) exit 1 ;;
+          esac
+          EOF
+          GIT_USER="$GIT_USER" GIT_ASKPASS="$ASKPASS_SCRIPT" GIT_TERMINAL_PROMPT=0 LC_ALL=C \
+            git -c credential.helper= push --force "${ATOMGIT_REPO_URL}" refs/remotes/origin/main:refs/heads/main
+          GIT_USER="$GIT_USER" GIT_ASKPASS="$ASKPASS_SCRIPT" GIT_TERMINAL_PROMPT=0 LC_ALL=C \
+            git -c credential.helper= push --force "${ATOMGIT_REPO_URL}" "refs/tags/${RELEASE_TAG}:refs/tags/${RELEASE_TAG}"
+
+      - name: Download GitHub Release assets and sync to AtomGit
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ATOMGIT_TOKEN: ${{ secrets.ATOMGIT_TOKEN }}
+          RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        run: |
+          set -euo pipefail
+          if [ -z "${ATOMGIT_TOKEN}" ]; then
+            echo "::warning::ATOMGIT_TOKEN secret is not set; skipping AtomGit release sync."
+            exit 0
+          fi
+
+          WORK_DIR="$(mktemp -d "$RUNNER_TEMP/atomgit-release.XXXXXX")"
+          trap 'rm -rf "$WORK_DIR"' EXIT
+
+          # Read release metadata from GitHub
+          gh release view "${RELEASE_TAG}" --repo "${GITHUB_REPOSITORY}" \
+            --json name,body,isPrerelease > "${WORK_DIR}/meta.json"
+          gh release download "${RELEASE_TAG}" --repo "${GITHUB_REPOSITORY}" \
+            --dir "${WORK_DIR}/assets" --clobber
+
+          RELEASE_NAME="$(jq -r '.name // ""' "${WORK_DIR}/meta.json")"
+          if [ -z "${RELEASE_NAME}" ]; then
+            RELEASE_NAME="MarkVerse ${RELEASE_TAG}"
+          fi
+          RELEASE_BODY="$(jq -r '.body // ""' "${WORK_DIR}/meta.json")"
+          IS_PRERELEASE="$(jq -r '.isPrerelease // false' "${WORK_DIR}/meta.json")"
+
+          API_RELEASES="${ATOMGIT_API_BASE}/repos/${ATOMGIT_OWNER}/${ATOMGIT_REPO}/releases"
+          PAYLOAD="$(jq -n \
+            --arg tag "${RELEASE_TAG}" \
+            --arg name "${RELEASE_NAME}" \
+            --arg body "${RELEASE_BODY}" \
+            --argjson pre "${IS_PRERELEASE}" \
+            '{tag_name: $tag, target_commitish: "main", name: $name, body: $body, prerelease: $pre}')"
+
+          # Create release or update if tag already exists
+          HTTP_CODE="$(curl -sS -o "${WORK_DIR}/create.json" -w '%{http_code}' \
+            -X POST "${API_RELEASES}" \
+            -H "Authorization: Bearer ${ATOMGIT_TOKEN}" \
+            -H "Content-Type: application/json" \
+            -d "${PAYLOAD}")"
+          if [ "${HTTP_CODE}" -ge 200 ] && [ "${HTTP_CODE}" -lt 300 ]; then
+            echo "Created AtomGit release ${RELEASE_TAG} (HTTP ${HTTP_CODE})."
+          else
+            echo "Create returned HTTP ${HTTP_CODE}; attempting update for existing release ${RELEASE_TAG}..."
+            UPD_CODE="$(curl -sS -o "${WORK_DIR}/update.json" -w '%{http_code}' \
+              -X PATCH "${API_RELEASES}/tags/${RELEASE_TAG}" \
+              -H "Authorization: Bearer ${ATOMGIT_TOKEN}" \
+              -H "Content-Type: application/json" \
+              -d "${PAYLOAD}")"
+            if [ "${UPD_CODE}" -lt 200 ] || [ "${UPD_CODE}" -ge 300 ]; then
+              echo "::error::Failed to create or update AtomGit release ${RELEASE_TAG} (POST=${HTTP_CODE}, PATCH=${UPD_CODE})."
+              cat "${WORK_DIR}/create.json" || true
+              cat "${WORK_DIR}/update.json" || true
+              exit 1
+            fi
+            echo "Updated AtomGit release ${RELEASE_TAG} (HTTP ${UPD_CODE})."
+          fi
+
+          # Upload each release asset via AtomGit v5 presigned upload_url (two-step PUT)
+          shopt -s nullglob
+          for FILE in "${WORK_DIR}/assets/"*; do
+            [ -f "${FILE}" ] || continue
+            BASENAME="$(basename "${FILE}")"
+            echo "Requesting upload URL for ${BASENAME}..."
+            URL_CODE="$(curl -sS -o "${WORK_DIR}/upload_url.json" -w '%{http_code}' \
+              -G "${API_RELEASES}/${RELEASE_TAG}/upload_url" \
+              --data-urlencode "file_name=${BASENAME}" \
+              -H "Authorization: Bearer ${ATOMGIT_TOKEN}")"
+            if [ "${URL_CODE}" -lt 200 ] || [ "${URL_CODE}" -ge 300 ]; then
+              echo "::error::Failed to get AtomGit upload_url for ${BASENAME} (HTTP ${URL_CODE})."
+              cat "${WORK_DIR}/upload_url.json" || true
+              exit 1
+            fi
+            UPLOAD_URL="$(jq -r '.url // .upload_url // empty' "${WORK_DIR}/upload_url.json")"
+            if [ -z "${UPLOAD_URL}" ]; then
+              echo "::error::AtomGit upload_url response missing url for ${BASENAME}."
+              cat "${WORK_DIR}/upload_url.json" || true
+              exit 1
+            fi
+            CURL_HEADERS=()
+            while IFS= read -r HDR; do
+              [ -n "${HDR}" ] && CURL_HEADERS+=(-H "${HDR}")
+            done < <(jq -r '(.headers // {}) | to_entries[] | "\(.key): \(.value)"' "${WORK_DIR}/upload_url.json")
+
+            PUT_CODE="$(curl -sS -o /dev/null -w '%{http_code}' \
+              -X PUT "${UPLOAD_URL}" \
+              "${CURL_HEADERS[@]}" \
+              --upload-file "${FILE}")"
+            if [ "${PUT_CODE}" -lt 200 ] || [ "${PUT_CODE}" -ge 300 ]; then
+              echo "::error::Failed to PUT ${BASENAME} to AtomGit storage (HTTP ${PUT_CODE})."
+              exit 1
+            fi
+            echo "Uploaded ${BASENAME} (HTTP ${PUT_CODE})."
+          done

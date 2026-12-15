@@ -162,7 +162,10 @@ impl EntityInputHandler for Writer {
                 {
                     let a = (start + r.start).min(end);
                     let b = (start + r.end).min(end);
-                    self.prose.set_text_selection(a, b);
+                    let cur = self.prose.selection();
+                    if cur.anchor() != a || cur.head() != b {
+                        self.prose.set_text_selection(a, b);
+                    }
                 }
                 if self.auto_pairs && !self.prose.selection().empty() {
                     let wrapped = match text {
@@ -253,7 +256,10 @@ impl EntityInputHandler for Writer {
             {
                 let a = (start + r.start).min(end);
                 let b = (start + r.end).min(end);
-                self.prose.set_text_selection(a, b);
+                let cur = self.prose.selection();
+                if cur.anchor() != a || cur.head() != b {
+                    self.prose.set_text_selection(a, b);
+                }
             }
             self.prose.set_preedit(text);
             self.slash_resume |= self.slash.is_some();

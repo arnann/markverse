@@ -2,7 +2,7 @@
 
 use super::ProseEngine;
 use crate::rich_editor::{
-    model::{Node, Slice, utf16_len},
+    model::{Mark, Node, Slice, utf16_len},
     state::{AllSelection, TextSelection},
 };
 
@@ -18,6 +18,7 @@ pub(super) struct PreeditSaved {
     head: usize,
     is_all: bool,
     replaced: Option<Slice>,
+    stored_marks: Option<Vec<Mark>>,
     pub(super) doc_before: Node,
 }
 
@@ -34,6 +35,13 @@ impl ProseEngine {
             let doc_size = tr.doc().content().size();
             let from = prev.from.min(doc_size);
             let to = prev.to.min(doc_size);
+            if let Some(marks) = self
+                .preedit_saved
+                .as_ref()
+                .and_then(|s| s.stored_marks.clone())
+            {
+                tr.set_stored_marks(Some(marks));
+            }
             tr.insert_text(text, Some(from), Some(to));
             let new_to = (from + utf16_len(text)).min(tr.doc().content().size());
             let sel = TextSelection::create(tr.doc(), new_to, Some(new_to));
@@ -50,6 +58,7 @@ impl ProseEngine {
             return;
         }
         let doc_before = self.state.doc().clone();
+        let stored_marks = self.state.stored_marks().map(<[Mark]>::to_vec);
         let sel = self.state.selection();
         let anchor = sel.anchor();
         let head = sel.head();
@@ -77,6 +86,7 @@ impl ProseEngine {
                 head,
                 is_all,
                 replaced,
+                stored_marks,
                 doc_before,
             });
         }
@@ -125,6 +135,9 @@ impl ProseEngine {
                 TextSelection::create(tr.doc(), saved.anchor.min(max), Some(saved.head.min(max)))
             };
             tr.set_selection(sel);
+            if let Some(marks) = saved.stored_marks {
+                tr.set_stored_marks(Some(marks));
+            }
         } else if from < to {
             let _ = tr.delete(from, to);
         }

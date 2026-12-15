@@ -776,3 +776,30 @@ fn replace_markdown_keeps_selection_near_previous_position_instead_of_eof() {
         "selection should stay near top, got {head} / {doc_end}"
     );
 }
+
+#[test]
+fn ime_preedit_after_inline_mark_input_rule_preserves_exited_stored_marks() {
+    let mut eng = ProseEngine::from_markdown("");
+    for ch in ["*", "*", "加", "粗", "*", "*"] {
+        assert!(eng.insert_text(ch));
+    }
+    assert_eq!(eng.to_markdown(), "**加粗**\n");
+
+    // Multi-step IME preedit immediately after **加粗** must stay plain text
+    // both during composition updates and after commit.
+    eng.set_preedit("zh");
+    eng.set_preedit("zheng");
+    assert!(eng.commit_preedit("正常"));
+    assert_eq!(eng.to_markdown(), "**加粗**正常\n");
+
+    // Same for inline code `` `code` `` + IME composition, including cancel-then-commit.
+    assert!(eng.insert_text(" "));
+    for ch in ["`", "c", "o", "d", "e", "`"] {
+        assert!(eng.insert_text(ch));
+    }
+    eng.set_preedit("ni");
+    eng.cancel_preedit();
+    eng.set_preedit("hao");
+    assert!(eng.commit_preedit("好"));
+    assert_eq!(eng.to_markdown(), "**加粗**正常 `code`好\n");
+}

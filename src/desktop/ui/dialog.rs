@@ -529,6 +529,7 @@ impl RenderOnce for UiPopover {
 
         let card = div()
             .id("panel-body")
+            .test_support()
             .absolute()
             .left(left)
             .when(self.anchor_above, |d| d.bottom(top_or_bottom - px(shift)))

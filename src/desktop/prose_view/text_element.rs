@@ -19,10 +19,33 @@ struct ShapeCacheEntry {
     line: Rc<WrappedLine>,
 }
 
+struct ShapedLineCache {
+    owner: std::rc::Weak<WindowTextSystem>,
+    entries: HashMap<u64, ShapeCacheEntry>,
+}
+
+impl ShapedLineCache {
+    fn new() -> Self {
+        Self {
+            owner: std::rc::Weak::new(),
+            entries: HashMap::new(),
+        }
+    }
+
+    fn ensure_owner(&mut self, ts: &Rc<WindowTextSystem>) {
+        let same_owner =
+            self.owner.strong_count() > 0 && std::ptr::eq(self.owner.as_ptr(), Rc::as_ptr(ts));
+        if !same_owner {
+            self.entries.clear();
+            self.owner = Rc::downgrade(ts);
+        }
+    }
+}
+
 const MAX_SHAPED_LINE_CACHE: usize = 4096;
 
 thread_local! {
-    static SHAPED_LINE_CACHE: RefCell<HashMap<u64, ShapeCacheEntry>> = RefCell::new(HashMap::new());
+    static SHAPED_LINE_CACHE: RefCell<ShapedLineCache> = RefCell::new(ShapedLineCache::new());
 }
 
 fn hash_hsla(h: &mut impl Hasher, c: Hsla) {
@@ -87,18 +110,21 @@ fn shape_single_line_cached(
     wrap_width: Option<Pixels>,
     window: &Window,
 ) -> Option<Rc<WrappedLine>> {
+    let ts = window.text_system();
     let key = shape_line_cache_key(text, font_size, wrap_width, window.scale_factor(), runs);
     let hit = SHAPED_LINE_CACHE.with(|cell| {
-        let map = cell.borrow();
-        map.get(&key)
+        let mut cache = cell.borrow_mut();
+        cache.ensure_owner(ts);
+        cache
+            .entries
+            .get(&key)
             .filter(|e| e.text == text)
             .map(|e| Rc::clone(&e.line))
     });
     if let Some(cached) = hit {
         return Some(cached);
     }
-    let shaped = window
-        .text_system()
+    let shaped = ts
         .shape_text(
             SharedString::from(text.to_owned()),
             font_size,
@@ -109,11 +135,12 @@ fn shape_single_line_cached(
         .ok()?;
     let line = Rc::new(shaped.into_iter().next()?);
     SHAPED_LINE_CACHE.with(|cell| {
-        let mut map = cell.borrow_mut();
-        if map.len() >= MAX_SHAPED_LINE_CACHE {
-            map.clear();
+        let mut cache = cell.borrow_mut();
+        cache.ensure_owner(ts);
+        if cache.entries.len() >= MAX_SHAPED_LINE_CACHE {
+            cache.entries.clear();
         }
-        map.insert(
+        cache.entries.insert(
             key,
             ShapeCacheEntry {
                 text: text.to_owned(),

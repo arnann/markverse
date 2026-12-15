@@ -1,0 +1,60 @@
+# Mirror MarkVerse repository and tags to AtomGit (China mirror)
+name: Mirror to AtomGit
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - '**'
+  delete:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sync-to-atomgit
+  cancel-in-progress: false
+
+env:
+  ATOMGIT_REPO_URL: https://atomgit.com/markverse-app/markverse.git
+
+jobs:
+  mirror:
+    name: Mirror code and tags to AtomGit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Push main branch and tags to AtomGit mirror
+        env:
+          ATOMGIT_USERNAME: ${{ secrets.ATOMGIT_USERNAME }}
+          ATOMGIT_TOKEN: ${{ secrets.ATOMGIT_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "${ATOMGIT_TOKEN}" ]; then
+            echo "::error::Missing ATOMGIT_TOKEN repository secret."
+            exit 1
+          fi
+          export ATOMGIT_USERNAME="${ATOMGIT_USERNAME:-oauth2}"
+          git fetch origin main --tags --prune
+          ASKPASS_SCRIPT="$(mktemp "$RUNNER_TEMP/atomgit-askpass.XXXXXX")"
+          trap 'rm -f "$ASKPASS_SCRIPT"' EXIT
+          chmod 700 "$ASKPASS_SCRIPT"
+          cat > "$ASKPASS_SCRIPT" <<'EOF'
+          #!/usr/bin/env bash
+          case "$1" in
+            *[Uu]sername*) printf '%s\n' "$ATOMGIT_USERNAME" ;;
+            *[Pp]assword*) printf '%s\n' "$ATOMGIT_TOKEN" ;;
+            *) exit 1 ;;
+          esac
+          EOF
+          GIT_ASKPASS="$ASKPASS_SCRIPT" GIT_TERMINAL_PROMPT=0 LC_ALL=C \
+            git -c credential.helper= push --force "${ATOMGIT_REPO_URL}" refs/remotes/origin/main:refs/heads/main
+          GIT_ASKPASS="$ASKPASS_SCRIPT" GIT_TERMINAL_PROMPT=0 LC_ALL=C \
+            git -c credential.helper= push --force --prune "${ATOMGIT_REPO_URL}" "refs/tags/*:refs/tags/*"

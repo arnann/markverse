@@ -148,6 +148,11 @@ impl Workbench {
                     s.handle_speech_error(err, w, c);
                     return;
                 }
+                crate::desktop::writer::Changed::TocScroll(pos) => {
+                    s.reveal_toc_heading(*pos, c);
+                    c.notify();
+                    return;
+                }
                 crate::desktop::writer::Changed::Selection => {
                     if s.search_open {
                         s.capture_search_scope(true, c);

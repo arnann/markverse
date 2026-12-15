@@ -58,11 +58,7 @@ impl Workbench {
         }
         const PRINT_SCRIPT_BODY: &str = "window.addEventListener('load',function(){setTimeout(function(){window.print();},120);});";
         let script_hash = crate::export::csp_script_sha256(PRINT_SCRIPT_BODY);
-        html = html.replacen(
-            "default-src 'none';",
-            &format!("default-src 'none'; script-src {script_hash};"),
-            1,
-        );
+        html = crate::export::append_csp_script_hash(html, &script_hash);
         let print_script = format!("<script>{PRINT_SCRIPT_BODY}</script></body>");
         if let Some(pos) = html.rfind("</body>") {
             html.replace_range(pos..pos + 7, &print_script);
@@ -164,7 +160,7 @@ impl Workbench {
             if let Ok(Ok(Some(path))) = receiver.await {
                 let worker = c
                     .background_executor()
-                    .spawn(async move { storage::create(&path, Arc::from(html)) });
+                    .spawn(async move { storage::save_as(&path, Arc::from(html)) });
                 let result = worker.await;
                 let _ = this.update_in(c, |s, w, c| match result {
                     Ok(file) => {

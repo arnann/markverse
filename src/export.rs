@@ -729,7 +729,40 @@ pub fn to_html_with_options(
     let ink = hex(theme.ink);
     let muted = hex(theme.muted);
     let accent = hex(theme.accent);
-    let col = theme.column;
+    let has_toc = !toc_html.is_empty();
+    let enable_scrollspy = has_toc && !hooks.ql_placeholders;
+    const TOC_SCROLLSPY_SCRIPT: &str = "(function(){var links=Array.prototype.slice.call(document.querySelectorAll('aside.toc a[href^=\"#\"]'));if(!links.length)return;var items=links.map(function(a){var id=decodeURIComponent(a.getAttribute('href').slice(1));return{a:a,el:document.getElementById(id)};}).filter(function(x){return x.el;});if(!items.length)return;var active=null,raf=0;function setActive(it){if(active===it)return;if(active)active.a.classList.remove('active');active=it;if(active){active.a.classList.add('active');var toc=document.querySelector('aside.toc');if(toc){var r=active.a.getBoundingClientRect(),tr=toc.getBoundingClientRect();if(r.top<tr.top+24||r.bottom>tr.bottom-24){active.a.scrollIntoView({block:'nearest'});}}}}function update(){raf=0;var cur=items[0];if(window.innerHeight+window.scrollY>=document.documentElement.scrollHeight-4){cur=items[items.length-1];}else{for(var i=0;i<items.length;i++){if(items[i].el.getBoundingClientRect().top<=110){cur=items[i];}else{break;}}}setActive(cur);}function schedule(){if(!raf)raf=requestAnimationFrame(update);}window.addEventListener('scroll',schedule,{passive:true});window.addEventListener('resize',schedule,{passive:true});links.forEach(function(a){a.addEventListener('click',function(){var f=items.find(function(x){return x.a===a;});if(f)setActive(f);});});update();})();";
+    let csp_script_directive = if enable_scrollspy {
+        format!(" script-src {};", csp_script_sha256(TOC_SCROLLSPY_SCRIPT))
+    } else {
+        String::new()
+    };
+    let scrollspy_script_tag = if enable_scrollspy {
+        format!("\n<script>{TOC_SCROLLSPY_SCRIPT}</script>")
+    } else {
+        String::new()
+    };
+    let layout_class = if has_toc { "layout has-toc" } else { "layout" };
+    let toc_hover = if theme.dark {
+        "rgba(255, 255, 255, 0.05)"
+    } else {
+        "rgba(0, 0, 0, 0.04)"
+    };
+    let (ar, ag, ab) = (
+        (theme.accent >> 16) & 0xff,
+        (theme.accent >> 8) & 0xff,
+        theme.accent & 0xff,
+    );
+    let toc_active = format!(
+        "rgba({ar}, {ag}, {ab}, {})",
+        if theme.dark { 0.18 } else { 0.10 }
+    );
+    let export_col_css = match theme.column {
+        0..=660 => "clamp(620px, 50vw, 820px)",
+        661..=780 => "clamp(700px, 58vw, 980px)",
+        781..=900 => "clamp(780px, 66vw, 1140px)",
+        _ => "min(100%, 1360px)",
+    };
 
     let html_lang = theme.language.html_lang();
 
@@ -738,7 +771,7 @@ pub fn to_html_with_options(
 <html lang="{html_lang}">
 <head>
 <meta charset="utf-8" />
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: file: http: https:; style-src 'unsafe-inline'; font-src data: file:;" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';{csp_script_directive} img-src data: file: http: https:; style-src 'unsafe-inline'; font-src data: file:;" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>{title_clean}</title>
 <style>
@@ -749,8 +782,12 @@ pub fn to_html_with_options(
   --ink: {ink};
   --muted: {muted};
   --accent: {accent};
+  --toc-hover: {toc_hover};
+  --toc-active: {toc_active};
+  --toc-w: clamp(230px, 18vw, 310px);
 }}
 * {{ box-sizing: border-box; }}
+html {{ scroll-behavior: smooth; }}
 body {{
   margin: 0;
   background: var(--paper);
@@ -766,41 +803,70 @@ body {{
 .layout {{
   display: flex;
   justify-content: center;
-  gap: 48px;
-  padding: 56px 28px 96px;
+  padding: clamp(32px, 4vh, 56px) clamp(24px, 4vw, 64px) 96px;
+}}
+.layout.has-toc {{
+  margin-left: var(--toc-w);
 }}
 article {{
   width: 100%;
-  max-width: {col}px;
+  max-width: {export_col_css};
   min-width: 0;
 }}
 aside.toc {{
-  width: 210px;
-  flex-shrink: 0;
-  position: sticky;
-  top: 48px;
-  align-self: flex-start;
+  position: fixed;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  width: var(--toc-w);
+  padding: 28px 14px 40px 18px;
+  background: var(--rail);
+  border-right: 1px solid var(--edge);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--edge) transparent;
   font-size: 13px;
-  line-height: 1.6;
+  line-height: 1.55;
   color: var(--muted);
 }}
+aside.toc::-webkit-scrollbar {{ width: 6px; }}
+aside.toc::-webkit-scrollbar-thumb {{ background: var(--edge); border-radius: 3px; }}
+aside.toc::-webkit-scrollbar-track {{ background: transparent; }}
 .toc-title {{
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 0 10px;
   margin-bottom: 10px;
   color: var(--muted);
 }}
 aside.toc ul {{ list-style: none; padding: 0; margin: 0; }}
-aside.toc li {{ margin: 4px 0; }}
+aside.toc li {{ margin: 2px 0; }}
+aside.toc li.l1 > a {{ font-weight: 500; }}
 aside.toc li.l2 {{ padding-left: 12px; }}
 aside.toc li.l3 {{ padding-left: 24px; }}
+aside.toc li.l4 {{ padding-left: 36px; }}
 aside.toc a {{
+  display: block;
+  padding: 5px 10px;
+  border-radius: 6px;
   color: var(--muted);
   text-decoration: none;
+  overflow-wrap: break-word;
+  transition: color 0.15s ease, background-color 0.15s ease;
 }}
-aside.toc a:hover {{ color: var(--accent); }}
-h1, h2, h3, h4 {{ color: var(--ink); }}
+aside.toc a:hover {{
+  color: var(--ink);
+  background: var(--toc-hover);
+}}
+aside.toc a.active {{
+  color: var(--accent);
+  font-weight: 500;
+  background: var(--toc-active);
+}}
+h1, h2, h3, h4 {{ color: var(--ink); scroll-margin-top: 28px; }}
 h1 {{ font-size: {h1_scale:.2}em; font-weight: 700; line-height: {h1_lh:.2}; margin: 0 0 0.65em; }}
 h2 {{ font-size: {h2_scale:.2}em; font-weight: 700; line-height: {h2_lh:.2}; margin: 1.75em 0 0.5em; }}
 h3 {{ font-size: {h3_scale:.2}em; font-weight: 600; line-height: {h3_lh:.2}; margin: 1.45em 0 0.42em; }}
@@ -983,15 +1049,16 @@ li > input[type="checkbox"] {{
   accent-color: var(--accent);
 }}
 thead {{ display: table-header-group; }}
-@media (max-width: 980px) {{
+@media (max-width: 1024px) {{
   aside.toc {{ display: none; }}
+  .layout.has-toc {{ margin-left: 0; padding: 40px 24px 80px; }}
 }}
 @media print {{
   @page {{ size: {page_size_css}; margin: {page_margin_css}; background-color: {print_bg_css}; }}
   * {{ -webkit-print-color-adjust: exact; print-color-adjust: exact; }}
   html, body {{ background: {print_bg_css}; font-size: 14.5px; line-height: 1.72; }}
   aside.toc {{ display: none; }}
-  .layout {{ padding: 0; display: block; }}
+  .layout, .layout.has-toc {{ margin-left: 0; padding: 0; display: block; }}
   article {{ max-width: 100%; }}
   h1, h2, h3, h4 {{ break-after: avoid; page-break-after: avoid; }}
   .code-card, .mermaid-card, .math-block, .callout, blockquote, figure, img, tr {{ break-inside: avoid; page-break-inside: avoid; }}
@@ -1003,11 +1070,11 @@ thead {{ display: table-header-group; }}
 </style>
 </head>
 <body>
-<div class="layout">
 {toc_html}
+<div class="{layout_class}">
 <article>
 {body}</article>
-</div>
+</div>{scrollspy_script_tag}
 </body>
 </html>
 "#
@@ -1221,6 +1288,20 @@ pub fn csp_script_sha256(script: &str) -> String {
     use sha2::{Digest, Sha256};
     let digest = Sha256::digest(script.as_bytes());
     format!("'sha256-{}'", encode_base64(&digest))
+}
+
+/// Add a `'sha256-...'` hash to the document's `Content-Security-Policy` `script-src`
+/// directive without creating duplicate `script-src` clauses.
+pub fn append_csp_script_hash(html: String, script_hash: &str) -> String {
+    if html.contains("script-src ") {
+        html.replacen("script-src ", &format!("script-src {script_hash} "), 1)
+    } else {
+        html.replacen(
+            "default-src 'none';",
+            &format!("default-src 'none'; script-src {script_hash};"),
+            1,
+        )
+    }
 }
 
 /// Sanitize an inline Mermaid SVG before embedding into exported/preview HTML
@@ -2058,5 +2139,21 @@ mod tests {
         assert!(html.contains("Content-Security-Policy"));
         assert!(html.contains("default-src 'none'"));
         assert!(csp_script_sha256("window.print();").starts_with("'sha256-"));
+
+        // Multi-heading export uses fixed scrollable TOC sidebar + SHA-256-hashed scrollspy.
+        let with_toc = to_html(
+            "doc.md",
+            "# One\n\n## Two\n\nBody\n",
+            ExportTheme::default(),
+        );
+        assert!(with_toc.contains("position: fixed;"));
+        assert!(with_toc.contains("overflow-y: auto;"));
+        assert!(with_toc.contains("overscroll-behavior: contain;"));
+        assert!(with_toc.contains("class=\"layout has-toc\""));
+        assert!(with_toc.contains("script-src 'sha256-"));
+        assert!(with_toc.contains("<script>"));
+        let combined = append_csp_script_hash(with_toc, "'sha256-EXTRA='");
+        assert_eq!(combined.matches("script-src ").count(), 1);
+        assert!(combined.contains("script-src 'sha256-EXTRA=' 'sha256-"));
     }
 }

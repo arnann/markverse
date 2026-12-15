@@ -24,20 +24,38 @@ use std::{cell::RefCell, ops::Range, rc::Rc};
 /// Persisted sentinel value in `Preferences::column` representing Full-Width ("通栏") mode.
 pub(crate) const COLUMN_FULL_SENTINEL: f32 = 960.0;
 
+/// Compute an adaptive target text column width (in DIP) from the user's
+/// column tier preference (`640` narrow / `720` standard / `840` wide) and the
+/// live available canvas width `avail_w`, keeping comfortable reading line
+/// lengths across 13" laptops, 1080p, 2K, and 4K monitors.
+fn adaptive_column_width(column: f32, avail_w: f32) -> f32 {
+    if avail_w <= 1.0 {
+        return column;
+    }
+    if column <= 660.0 {
+        (avail_w * 0.62).clamp(580.0, 780.0)
+    } else if column <= 780.0 {
+        (avail_w * 0.72).clamp(680.0, 940.0)
+    } else {
+        (avail_w * 0.82).clamp(780.0, 1120.0)
+    }
+}
+
 /// Compute `(max_box_w, pad_left, pad_right)` for the writing canvas given the
 /// configured column tier, canvas mode, and available scroll viewport width.
 ///
-/// - `column >= 960` ("通栏") removes the fixed width cap so the column fills the
+/// - `column >= 960` ("通栏") removes the width cap so the column fills the
 ///   available canvas width on both 13" laptops and wide desktop monitors.
-/// - Constrained tiers (`640` / `720` / `840`) keep symmetric optical margins on
-///   wide canvases and gracefully trim right-side slack on tighter viewports so
-///   `宽栏` stays distinct from `通栏` on 13" screens.
+/// - Constrained tiers (`640` / `720` / `840`) adapt smoothly to `avail_w` via
+///   [`adaptive_column_width`] with symmetric optical margins on wide canvases
+///   and trimmed right-side slack on tighter viewports.
 pub(crate) fn resolve_column_layout(
     column: f32,
     is_prose_canvas: bool,
     avail_w: f32,
 ) -> (Option<f32>, f32, f32) {
     let is_full = column >= COLUMN_FULL_SENTINEL - 0.5;
+    let target_col = adaptive_column_width(column, avail_w);
     if is_prose_canvas {
         const LEFT_PAD: f32 = 12.0;
         const GUTTER_W: f32 = 74.0;
@@ -46,14 +64,15 @@ pub(crate) fn resolve_column_layout(
         if is_full {
             (None, LEFT_PAD, MIN_RIGHT_PAD)
         } else {
-            let right_pad = if avail_w > 1.0 && avail_w < column + SYMMETRIC_RIGHT_PAD * 2.0 {
+            let right_pad = if avail_w > 1.0 && avail_w < target_col + SYMMETRIC_RIGHT_PAD * 2.0 {
                 // Trim excess right padding before pinching the text column on compact screens.
-                (avail_w - column - SYMMETRIC_RIGHT_PAD).clamp(MIN_RIGHT_PAD, SYMMETRIC_RIGHT_PAD)
+                (avail_w - target_col - SYMMETRIC_RIGHT_PAD)
+                    .clamp(MIN_RIGHT_PAD, SYMMETRIC_RIGHT_PAD)
             } else {
                 SYMMETRIC_RIGHT_PAD
             };
             (
-                Some(column + SYMMETRIC_RIGHT_PAD + right_pad),
+                Some(target_col + SYMMETRIC_RIGHT_PAD + right_pad),
                 LEFT_PAD,
                 right_pad,
             )
@@ -61,7 +80,7 @@ pub(crate) fn resolve_column_layout(
     } else if is_full {
         (None, 36.0, 36.0)
     } else {
-        (Some(column + 96.0), 48.0, 48.0)
+        (Some(target_col + 96.0), 48.0, 48.0)
     }
 }
 
@@ -127,6 +146,7 @@ pub enum Changed {
     AskAiSelection,
     ReadOnlyHint,
     SpeechError(gpui_kit::component::speech::SpeechError),
+    TocScroll(usize),
 }
 impl EventEmitter<Changed> for Writer {}
 
@@ -216,6 +236,8 @@ pub struct Writer {
         )>,
     >,
     cached_headings: RefCell<Option<CachedHeadings>>,
+    pub(in crate::desktop) scroll_follow_toc: bool,
+    pub(in crate::desktop) last_scroll_toc_heading: Option<usize>,
     pub(in crate::desktop) block_drag: Option<crate::desktop::prose_view::BlockDrag>,
     pub(in crate::desktop) inline_ai: Option<crate::ai::InlineAiSession>,
     pub(in crate::desktop) inline_ai_prompt:
@@ -358,6 +380,8 @@ impl Writer {
             image_dims: RefCell::new(std::collections::HashMap::new()),
             cached_stats: RefCell::new(None),
             cached_headings: RefCell::new(None),
+            scroll_follow_toc: false,
+            last_scroll_toc_heading: None,
             block_drag: None,
             inline_ai: None,
             inline_ai_prompt: None,
@@ -746,10 +770,15 @@ impl Writer {
         let doc_size = self.prose.doc().content().size();
         let is_all_selected =
             !sel.empty() && sel.from() <= 1 && sel.to() >= doc_size.saturating_sub(1);
-        if (self.read_only || is_all_selected) && self.uses_prose_canvas() {
+        if (self.read_only || is_all_selected || self.scroll_follow_toc) && self.uses_prose_canvas()
+        {
             let scrolled = f32::from(-self.scroll.offset().y);
+            let max_y = f32::from(self.scroll.max_offset().y).abs();
+            if max_y > 4.0 && scrolled >= max_y - 4.0 {
+                return doc_size;
+            }
             if scrolled > 2.0 {
-                let viewport_top = self.scroll.bounds().top() + px(96.);
+                let viewport_top = self.scroll.bounds().top() + px(110.);
                 let layout = self.prose_layout.borrow();
                 if let Some(block) = layout
                     .blocks
@@ -760,7 +789,7 @@ impl Writer {
                     return block.content_start;
                 }
             }
-            if is_all_selected {
+            if is_all_selected || self.scroll_follow_toc {
                 return 0;
             }
         }
@@ -972,6 +1001,8 @@ impl Writer {
     pub(in crate::desktop) fn changed(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.blink_on = true;
         self.block_select_all_armed = false;
+        self.scroll_follow_toc = false;
+        self.last_scroll_toc_heading = None;
         self.reveal = self.caret_placed;
         self.preferred_x = None;
         if self.editor.marked_range().is_some() || self.prose.preedit().is_some() {

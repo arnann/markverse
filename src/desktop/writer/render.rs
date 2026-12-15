@@ -552,6 +552,7 @@ impl Render for Writer {
                     .track_scroll(&self.scroll)
                     .on_scroll(cx.listener(|s, _, _, c| {
                         s.scroll_anim = None;
+                        s.scroll_follow_toc = true;
                         let cur_y = f32::from(-s.scroll.offset().y).max(0.0);
                         let needs_prose_refresh = {
                             let layout = s.prose_layout.borrow();
@@ -566,6 +567,15 @@ impl Render for Writer {
                         };
                         if needs_prose_refresh || needs_source_refresh {
                             c.notify();
+                        }
+                        if s.uses_prose_canvas() {
+                            let pos = s.active_prose_pos();
+                            let headings = s.cached_headings();
+                            let active_idx = headings.iter().rposition(|(hpos, _, _)| *hpos <= pos);
+                            if active_idx != s.last_scroll_toc_heading {
+                                s.last_scroll_toc_heading = active_idx;
+                                c.emit(Changed::TocScroll(pos));
+                            }
                         }
                     }))
                     .on_hover(cx.listener(|s, hovered: &bool, _, c| {

@@ -102,11 +102,7 @@ pub(super) fn build_long_image_html(
         ";
     let script_hash = crate::export::csp_script_sha256(MEASURE_SCRIPT);
     // Allow only our exact internal height-measurement script via SHA-256 CSP hash.
-    html = html.replacen(
-        "default-src 'none';",
-        &format!("default-src 'none'; script-src {script_hash};"),
-        1,
-    );
+    html = crate::export::append_csp_script_hash(html, &script_hash);
     let shadow = if palette.dark {
         "0 10px 34px rgba(0, 0, 0, 0.36)"
     } else {

@@ -578,7 +578,7 @@ set_paragraph_focus_desc: "聚焦当前光标所在段落，其余上下文柔�
 set_typewriter: "打字机居中模式 (F9)"
 set_typewriter_desc: "输入时始终将当前编辑行保持在屏幕视觉中线附近"
 set_auto_pairs: "自动补全成对符号"
-set_auto_pairs_desc: "输入 **、*、`、(、[ 等符号时自动成对包裹选中文本"
+set_auto_pairs_desc: "输入 *、**、`、(、[ 等符号时自动补全右半符号或包裹选中文本"
 set_tab_size: "Tab 缩进宽度"
 set_tab_size_desc: "代码块和嵌套列表缩进所使用的空格数"
 set_spaces_2: "2 空格"

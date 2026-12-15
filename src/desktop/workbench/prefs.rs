@@ -124,6 +124,7 @@ impl Workbench {
                 writer.prose_font_family = prose_font_family.clone();
                 writer.code_font_family = code_font_family.clone();
                 writer.auto_pairs = auto_pairs;
+                writer.prose.set_auto_pairs(auto_pairs);
                 writer.tab_size = tab_size;
                 writer.paragraph_focus = self.paragraph_focus;
                 writer.typewriter = self.typewriter;

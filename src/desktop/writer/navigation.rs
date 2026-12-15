@@ -16,10 +16,15 @@ impl Writer {
         self.caret_placed = true;
         self.caret_downstream = true;
         if self.is_prose_mode() {
+            let prev_rev = self.prose.committed_revision();
             self.prose.move_horizontal(forward, extend);
             self.slash = None;
-            self.prose_overlay_dirty = true;
-            self.changed(window, cx);
+            if self.prose.committed_revision() != prev_rev {
+                self.after_prose_edit(window, cx);
+            } else {
+                self.prose_overlay_dirty = true;
+                self.changed(window, cx);
+            }
             return;
         }
         self.editor.horizontal(forward, extend);

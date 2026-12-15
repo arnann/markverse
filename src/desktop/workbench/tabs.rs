@@ -29,6 +29,7 @@ impl Workbench {
             writer.prose_font_family = self.prefs.prose_font_family.clone();
             writer.code_font_family = self.prefs.code_font_family.clone();
             writer.auto_pairs = self.prefs.auto_pairs;
+            writer.prose.set_auto_pairs(self.prefs.auto_pairs);
             writer.tab_size = self.prefs.tab_size;
             writer.paragraph_focus = self.paragraph_focus;
             writer.typewriter = self.typewriter;

@@ -574,7 +574,7 @@ set_paragraph_focus_desc: "현재 커서가 있는 문단만 선명하게 표시
 set_typewriter: "타자기 중앙 모드 (F9)"
 set_typewriter_desc: "입력 시 현재 편집 줄을 화면 세로 중앙에 유지"
 set_auto_pairs: "쌍 기호 자동 닫기"
-set_auto_pairs_desc: "**, *, `, (, [ 입력 시 선택 영역을 자동으로 감쌉니다"
+set_auto_pairs_desc: "*, **, `, (, [ 입력 시 닫는 기호를 자동 완성하거나 선택 영역을 감쌉니다"
 set_tab_size: "Tab 들여쓰기 너비"
 set_tab_size_desc: "코드 블록과 중첩 목록에 사용할 공백 수"
 set_spaces_2: "공백 2칸"

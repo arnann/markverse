@@ -574,7 +574,7 @@ set_paragraph_focus_desc: "現在の段落のみを鮮明に表示し、前後�
 set_typewriter: "タイプライター中央モード (F9)"
 set_typewriter_desc: "入力中の行を常に画面中央付近にキープ"
 set_auto_pairs: "ペア記号の自動補完"
-set_auto_pairs_desc: "**、*、`、(、[ 入力時に選択テキストを自動で囲みます"
+set_auto_pairs_desc: "*、**、`、(、[ の入力時に閉じ記号を自動補完、または選択テキストを囲みます"
 set_tab_size: "Tab インデント幅"
 set_tab_size_desc: "コードブロックやネストリストで使用するスペース数"
 set_spaces_2: "2 スペース"

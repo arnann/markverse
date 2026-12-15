@@ -19,9 +19,11 @@ impl ProseEngine {
             && !event.alt
             && !event.meta
             && !event.mod_key
-            && self.try_enter_horizontal_rule()
         {
-            return true;
+            if self.try_enter_horizontal_rule() {
+                return true;
+            }
+            let _ = self.try_commit_auto_pair_on_step_out();
         }
         for plugin in self.state.plugins() {
             let mut produced: Vec<Transaction> = Vec::new();
@@ -137,15 +139,21 @@ impl ProseEngine {
         let (from, to) = (sel.from(), sel.to());
 
         // Smart auto-wrap on non-empty text selection
-        if from < to && !self.in_code_block() {
-            match text {
-                "*" => return self.run_command("toggleItalic", Value::Null),
-                "`" => return self.run_command("toggleCode", Value::Null),
-                "~" => return self.run_command("toggleStrike", Value::Null),
-                "=" => return self.run_command("toggleHighlight", Value::Null),
-                _ => {}
-            }
+        if from < to && self.try_auto_wrap_selection(text) {
+            return true;
         }
+
+        // Empty-caret auto-pairing and overtype (e.g. `*` -> `*|*` -> `**|**`, `(|)`, `[|]`)
+        if from == to
+            && matches!(
+                self.try_auto_pair_insert(text),
+                super::auto_pairs::AutoPairOutcome::Handled
+            )
+        {
+            return true;
+        }
+        let sel = self.state.selection();
+        let (from, to) = (sel.from(), sel.to());
 
         // Let plugins' InputRules intercept first!
         for plugin in self.state.plugins() {
@@ -171,6 +179,27 @@ impl ProseEngine {
 
         let mut tr = self.state.tr();
         tr.set_origin(TransactionOrigin::Input);
+        // Pressing Space right at the closing edge of an inline `code` pill
+        // (left is `code`, right is not `code`, e.g. `` `121`|12121 ``) should
+        // insert the space outside the pill instead of stretching it with trailing spaces.
+        if text == " "
+            && from == to
+            && self.state.stored_marks().is_none()
+            && !self.in_code_block()
+            && let Ok(rpos) = self.state.doc().resolve(from)
+            && rpos.parent().inline_content()
+            && let Some(code_ty) = self.state.schema().mark_type("code")
+        {
+            let left_has_code = rpos
+                .node_before()
+                .is_some_and(|n| code_ty.is_in_set(n.marks()).is_some());
+            let right_has_code = rpos
+                .node_after()
+                .is_some_and(|n| code_ty.is_in_set(n.marks()).is_some());
+            if left_has_code && !right_has_code {
+                tr.remove_stored_mark_type(&code_ty);
+            }
+        }
         tr.insert_text(text, None, None);
         self.apply(tr)
     }
@@ -436,6 +465,9 @@ impl ProseEngine {
             return self.delete_cross_cell_text_selection(None);
         }
         if self.state.selection().empty() && self.try_delete_adjacent_image(false) {
+            return true;
+        }
+        if self.try_delete_auto_pair() {
             return true;
         }
         if self.handle_key("Backspace") {

@@ -639,6 +639,15 @@ impl Element for TextBlockElement {
                         ..rgb(*hex).into()
                     },
                 };
+                let seg_text = &self.text[seg.byte_range.clone()];
+                let left_free = seg_text
+                    .get(..byte_r.start)
+                    .and_then(|s| s.chars().next_back())
+                    .is_none_or(char::is_whitespace);
+                let right_free = seg_text
+                    .get(byte_r.end..)
+                    .and_then(|s| s.chars().next())
+                    .is_none_or(char::is_whitespace);
                 let lh_f32 = f32::from(self.line_height).max(1.0);
                 let start_line = (f32::from(a.y) / lh_f32).round().max(0.0) as usize;
                 let end_line = (f32::from(b.y) / lh_f32).round().max(0.0) as usize;
@@ -660,14 +669,24 @@ impl Element for TextBlockElement {
                     }
                     let is_code_pill = matches!(kind, PillKind::Code);
                     let this_pill_h = if is_code_pill {
-                        (self.font_size * 1.18).min(self.line_height - px(2.))
+                        (self.font_size * 1.24).min(self.line_height - px(2.))
                     } else {
                         pill_h
                     };
                     let this_vpad = (self.line_height - this_pill_h) / 2.;
+                    let pad_l = if line_idx == start_line && !left_free {
+                        px(0.5)
+                    } else {
+                        px(2.5)
+                    };
+                    let pad_r = if line_idx == end_line && !right_free {
+                        px(0.5)
+                    } else {
+                        px(2.5)
+                    };
                     let rect = Bounds::new(
-                        seg.origin + point(x - px(2.5), y + this_vpad),
-                        size((right - x + px(5.)).max(px(6.)), this_pill_h),
+                        seg.origin + point(x - pad_l, y + this_vpad),
+                        size((right - x + pad_l + pad_r).max(px(6.)), this_pill_h),
                     );
                     let (border_widths, border_color) = if is_code_pill {
                         let mut bc: Hsla = rgb(p.edge).into();

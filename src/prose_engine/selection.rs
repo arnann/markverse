@@ -16,6 +16,10 @@ impl ProseEngine {
         let max = self.state.doc().content().size();
         let a = anchor.min(max);
         let h = head.min(max);
+        let cur = self.state.selection();
+        if cur.as_text().is_some() && cur.anchor() == a && cur.head() == h {
+            return false;
+        }
         let sel = TextSelection::create(self.state.doc(), a, Some(h));
         let mut tr = self.state.tr();
         tr.set_selection(sel);
@@ -201,7 +205,7 @@ impl ProseEngine {
     /// Move caret one Unicode grapheme left or right across textblocks.
     pub fn move_horizontal(&mut self, forward: bool, extend: bool) -> bool {
         self.cancel_preedit();
-        if forward && !extend && self.try_exit_mark() {
+        if forward && !extend && (self.try_commit_auto_pair_on_step_out() || self.try_exit_mark()) {
             return true;
         }
         let doc = self.state.doc();

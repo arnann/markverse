@@ -6,6 +6,7 @@
 //! block-tree canvas and workbench.
 
 mod ai_ops;
+mod auto_pairs;
 mod baseline;
 mod blocks;
 mod clipboard;
@@ -48,6 +49,7 @@ pub struct ProseEngine {
     preedit: Option<Preedit>,
     preedit_saved: Option<PreeditSaved>,
     last_op_was_delete: bool,
+    auto_pairs: bool,
     /// The source the document was last read from, by top-level block.
     baseline: Baseline,
     /// The source used CRLF line endings; written back with them.
@@ -83,6 +85,7 @@ impl ProseEngine {
             preedit: None,
             preedit_saved: None,
             last_op_was_delete: false,
+            auto_pairs: false,
             baseline: Baseline::default(),
             crlf: false,
             load_error: None,

@@ -574,7 +574,7 @@ set_paragraph_focus_desc: "Dim surrounding paragraphs to keep attention on the c
 set_typewriter: "Typewriter center mode (F9)"
 set_typewriter_desc: "Keep the active editing line centered vertically on screen"
 set_auto_pairs: "Auto-close paired syntax"
-set_auto_pairs_desc: "Automatically pair **, *, `, (, [ around selections"
+set_auto_pairs_desc: "Auto-close *, **, `, (, [ while typing or wrap selections"
 set_tab_size: "Tab indent size"
 set_tab_size_desc: "Spaces used for indenting code blocks and nested lists"
 set_spaces_2: "2 spaces"

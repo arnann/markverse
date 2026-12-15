@@ -295,7 +295,8 @@ impl Writer {
     pub fn new(source: impl Into<String>, palette: Palette, cx: &mut Context<Self>) -> Self {
         let initial = source.into();
         let start_empty = initial.is_empty();
-        let prose = crate::prose_engine::ProseEngine::from_markdown(&initial);
+        let mut prose = crate::prose_engine::ProseEngine::from_markdown(&initial);
+        prose.set_auto_pairs(true);
         let synced_prose_revision = prose.committed_revision();
         let blink = cx.spawn(async move |this, cx| {
             loop {

@@ -785,6 +785,10 @@ fn ime_preedit_after_inline_mark_input_rule_preserves_exited_stored_marks() {
     }
     assert_eq!(eng.to_markdown(), "**加粗**\n");
 
+    // A no-op selection sync (e.g. Windows TSF `set_selected_text_range`) must NOT clear stored_marks.
+    let caret = eng.selection().head();
+    assert!(!eng.set_text_selection(caret, caret));
+
     // Multi-step IME preedit immediately after **加粗** must stay plain text
     // both during composition updates and after commit.
     eng.set_preedit("zh");
@@ -802,4 +806,136 @@ fn ime_preedit_after_inline_mark_input_rule_preserves_exited_stored_marks() {
     eng.set_preedit("hao");
     assert!(eng.commit_preedit("好"));
     assert_eq!(eng.to_markdown(), "**加粗**正常 `code`好\n");
+}
+
+#[test]
+fn auto_pairs_closes_expands_steps_out_deletes_and_respects_markdown_rules() {
+    // 1. `*` -> `*|*` -> `*` -> `**|**`, type text, step out with Right Arrow -> renders bold & exits
+    let mut eng = ProseEngine::from_markdown("");
+    eng.set_auto_pairs(true);
+    assert!(eng.insert_text("*"));
+    assert_eq!(eng.doc().text_content(), "**");
+    assert_eq!(eng.selection().head(), 2);
+    assert!(eng.insert_text("*"));
+    assert_eq!(eng.doc().text_content(), "****");
+    assert_eq!(eng.selection().head(), 3);
+    assert!(eng.insert_text("加粗"));
+    assert_eq!(eng.doc().text_content(), "**加粗**");
+    assert!(eng.move_horizontal(true, false));
+    assert_eq!(eng.to_markdown(), "**加粗**\n");
+    // Typing immediately after stepping out stays plain text
+    assert!(eng.insert_text("后续"));
+    assert_eq!(eng.to_markdown(), "**加粗**后续\n");
+
+    // 2. Typing closing `**` directly (muscle memory) also overtypes and renders bold
+    let mut eng2 = ProseEngine::from_markdown("");
+    eng2.set_auto_pairs(true);
+    for ch in ["*", "*", "b", "o", "l", "d", "*", "*"] {
+        assert!(eng2.insert_text(ch));
+    }
+    assert_eq!(eng2.to_markdown(), "**bold**\n");
+    assert!(eng2.insert_text(" plain"));
+    assert_eq!(eng2.to_markdown(), "**bold** plain\n");
+
+    // 3. `*` at paragraph start followed by space strips trailing `*` and creates a bullet list
+    let mut list_eng = ProseEngine::from_markdown("");
+    list_eng.set_auto_pairs(true);
+    assert!(list_eng.insert_text("*"));
+    assert_eq!(list_eng.doc().text_content(), "**");
+    assert!(list_eng.insert_text(" "));
+    assert_eq!(list_eng.doc().child(0).ty().name(), "bulletList");
+
+    // 4. Three backticks at paragraph start still create a fenced codeBlock (not 6 backticks)
+    let mut code_eng = ProseEngine::from_markdown("");
+    code_eng.set_auto_pairs(true);
+    assert!(code_eng.insert_text("`"));
+    assert_eq!(code_eng.doc().text_content(), "``");
+    assert!(code_eng.insert_text("`"));
+    assert_eq!(code_eng.doc().text_content(), "``");
+    assert!(code_eng.insert_text("`"));
+    assert_eq!(code_eng.doc().text_content(), "```");
+    assert!(code_eng.insert_text(" "));
+    assert_eq!(code_eng.doc().child(0).ty().name(), "codeBlock");
+
+    // 5. Brackets auto-close, overtype closing char, and Backspace deletes empty pairs
+    let mut br = ProseEngine::from_markdown("");
+    br.set_auto_pairs(true);
+    assert!(br.insert_text("("));
+    assert_eq!(br.doc().text_content(), "()");
+    assert!(br.insert_text("ok"));
+    assert!(br.insert_text(")"));
+    assert_eq!(br.doc().text_content(), "(ok)");
+    assert_eq!(br.selection().head(), 5);
+
+    let mut del = ProseEngine::from_markdown("");
+    del.set_auto_pairs(true);
+    assert!(del.insert_text("*"));
+    assert!(del.insert_text("*"));
+    assert_eq!(del.doc().text_content(), "****");
+    assert!(del.delete_backward());
+    assert_eq!(del.doc().text_content(), "**");
+    assert!(del.delete_backward());
+    assert_eq!(del.doc().text_content(), "");
+
+    // 6. Wrapping selected text with `(` wraps and keeps inner text selected
+    let mut wrap = ProseEngine::from_markdown("hello");
+    wrap.set_auto_pairs(true);
+    assert!(wrap.set_text_selection(1, 6));
+    assert!(wrap.insert_text("("));
+    assert_eq!(wrap.doc().text_content(), "(hello)");
+    assert_eq!((wrap.selection().from(), wrap.selection().to()), (2, 7));
+
+    // 7. Inline code `` `12121` `` converts on closing `` ` ``, Right Arrow, or Enter
+    let mut ic1 = ProseEngine::from_markdown("");
+    ic1.set_auto_pairs(true);
+    for ch in ["`", "1", "2", "1", "2", "1", "`"] {
+        assert!(ic1.insert_text(ch));
+    }
+    assert_eq!(ic1.to_markdown(), "`12121`\n");
+    assert!(
+        ic1.doc()
+            .child(0)
+            .child(0)
+            .marks()
+            .iter()
+            .any(|m| m.ty().name() == "code")
+    );
+
+    let mut ic2 = ProseEngine::from_markdown("");
+    ic2.set_auto_pairs(true);
+    assert!(ic2.insert_text("`"));
+    assert!(ic2.insert_text("12121"));
+    assert!(ic2.handle_key("Enter"));
+    assert!(
+        ic2.doc()
+            .child(0)
+            .child(0)
+            .marks()
+            .iter()
+            .any(|m| m.ty().name() == "code")
+    );
+    // 8. Expanding `*` -> `**|**` immediately after CJK text (no space) works cleanly
+    let mut cjk = ProseEngine::from_markdown("");
+    cjk.set_auto_pairs(true);
+    assert!(cjk.insert_text("地方都是"));
+    assert!(cjk.insert_text("*"));
+    assert_eq!(cjk.doc().text_content(), "地方都是**");
+    assert!(cjk.insert_text("*"));
+    assert_eq!(cjk.doc().text_content(), "地方都是****");
+    assert!(cjk.insert_text("重点"));
+    assert!(cjk.move_horizontal(true, false));
+    assert_eq!(cjk.to_markdown(), "地方都是**重点**\n");
+    assert!(cjk.insert_text("后续"));
+    assert_eq!(cjk.to_markdown(), "地方都是**重点**后续\n");
+
+    // 9. Pressing Space at the right edge of an inline code pill inserts outside the pill
+    let mut sp = ProseEngine::from_markdown("`121`12121\n");
+    // Caret right between `121` (pos 1..4) and 12121 (pos 4..9)
+    assert!(sp.set_text_selection(4, 4));
+    assert!(sp.insert_text(" "));
+    assert_eq!(sp.to_markdown(), "`121` 12121\n");
+    // Space inside inline code (pos 2, between `1` and `21`) stays inside inline code
+    assert!(sp.set_text_selection(2, 2));
+    assert!(sp.insert_text(" "));
+    assert_eq!(sp.to_markdown(), "`1 21` 12121\n");
 }

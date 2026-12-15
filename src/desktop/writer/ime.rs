@@ -60,9 +60,12 @@ impl EntityInputHandler for Writer {
             if let Some((start, end, _)) = self.prose.active_textblock_snapshot() {
                 let a = (start + range.start).min(end);
                 let b = (start + range.end).min(end);
-                self.prose.set_text_selection(a, b);
-                self.prose_overlay_dirty = true;
-                self.changed(window, cx);
+                let cur = self.prose.selection();
+                if cur.anchor() != a || cur.head() != b {
+                    self.prose.set_text_selection(a, b);
+                    self.prose_overlay_dirty = true;
+                    self.changed(window, cx);
+                }
             }
             return;
         }
@@ -167,28 +170,8 @@ impl EntityInputHandler for Writer {
                         self.prose.set_text_selection(a, b);
                     }
                 }
-                if self.auto_pairs && !self.prose.selection().empty() {
-                    let wrapped = match text {
-                        "*" => self
-                            .prose
-                            .run_command("toggleItalic", serde_json::Value::Null),
-                        "~" => self
-                            .prose
-                            .run_command("toggleStrike", serde_json::Value::Null),
-                        "=" => self
-                            .prose
-                            .run_command("toggleHighlight", serde_json::Value::Null),
-                        "`" => self
-                            .prose
-                            .run_command("toggleCode", serde_json::Value::Null),
-                        _ => false,
-                    };
-                    if !wrapped {
-                        self.prose.insert_text(text);
-                    }
-                } else {
-                    self.prose.insert_text(text);
-                }
+                self.prose.set_auto_pairs(self.auto_pairs);
+                self.prose.insert_text(text);
             }
             if trigger || self.slash_resume || self.slash.is_some() {
                 self.slash = Some(0);
